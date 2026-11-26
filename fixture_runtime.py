@@ -108,7 +108,7 @@ def _load_livrepl():
 _load_livrepl()
 
 from interpreter import (
-    AdvPLBlock, AdvPLObject, AdvPLRuntimeError, Interpreter, VariableReference,
+    AdvPLBlock, AdvPLObject, AdvPLRuntimeError, Interpreter, NativeObject, VariableReference,
 )
 from advpl_date import AdvPLDate
 from lexer import LexError
@@ -552,8 +552,71 @@ class Fixture:
         return query["registros"]
 
 
+# Indice 1 das tabelas padrao do Protheus, usado quando o mock nao declara "indices".
+STANDARD_INDEXES = {
+    "SA1": {1: ["A1_FILIAL", "A1_COD", "A1_LOJA"]},
+    "SA2": {1: ["A2_FILIAL", "A2_COD", "A2_LOJA"]},
+    "SB1": {1: ["B1_FILIAL", "B1_COD"]},
+    "SC5": {1: ["C5_FILIAL", "C5_NUM"]},
+    "SC6": {1: ["C6_FILIAL", "C6_NUM", "C6_ITEM", "C6_PRODUTO"]},
+    "SC9": {1: ["C9_FILIAL", "C9_PEDIDO", "C9_ITEM", "C9_SEQUEN", "C9_PRODUTO"]},
+    "SE4": {1: ["E4_FILIAL", "E4_CODIGO"]},
+    "SF4": {1: ["F4_FILIAL", "F4_CODIGO"]},
+    "SF2": {1: ["F2_FILIAL", "F2_DOC", "F2_SERIE", "F2_CLIENTE", "F2_LOJA"]},
+}
+
+
+def _empty_value(field):
+    kind = str(field.get("tipo", "C")).upper()
+    if kind == "N":
+        return 0
+    if kind == "D":
+        return AdvPLDate()
+    if kind == "L":
+        return False
+    if kind == "M":
+        return ""
+    return " " * int(field.get("tamanho", 0) or 0)
+
+
+class _SM0UtilRuntime(NativeObject):
+    """FWSM0Util: dados das empresas/filiais lidos da tabela SM0 do mock."""
+
+    def __init__(self, interpreter):
+        super().__init__("FWSM0UTIL")
+        self.interpreter = interpreter
+
+    def native_call(self, interpreter, method_name, args):
+        values = [arg.get() if isinstance(arg, VariableReference) else arg for arg in args]
+        method = method_name.upper()
+        if method == "NEW":
+            return self
+        if method == "GETSM0DATA":
+            company, branch, fields = (values + [None, None, None])[:3]
+            company = company if company is not None else interpreter.lookup("CEMPANT")
+            branch = branch if branch is not None else interpreter.lookup("CFILANT")
+            table = interpreter.fixture.tabelas.get("SM0")
+            if table is None:
+                raise AdvPLRuntimeError(
+                    "FWSM0Util:GetSM0Data: declare a tabela SM0 no mock com M0_CODIGO, M0_CODFIL "
+                    "e os campos consultados"
+                )
+            record = next((r for r in interpreter._aliases["SM0"].records
+                           if str(r.get("M0_CODIGO", "")).strip() == str(company).strip()
+                           and str(r.get("M0_CODFIL", "")).strip() == str(branch).strip()), None)
+            if record is None:
+                return []
+            wanted = fields if isinstance(fields, list) else list(record)
+            return [[str(name).upper(), record.get(str(name).upper())] for name in wanted]
+        return super().native_call(interpreter, method_name, args)
+
+
 class _AliasRuntime:
     def __init__(self, records, indices=None, nicknames=None, fields=None):
+        self.declared = {
+            str(field['nome']).upper(): field for field in (fields or [])
+            if isinstance(field, dict) and 'nome' in field
+        }
         self.date_fields = {
             field['nome'].upper() for field in (fields or [])
             if field.get('tipo', '').upper() == 'D'
@@ -645,7 +708,17 @@ class _AliasRuntime:
             raise AdvPLRuntimeError(
                 f"Alias sem registro corrente para ler o campo '{name}'"
             )
-        return self.records[self.position].get(str(name).upper())
+        record = self.records[self.position]
+        key = str(name).upper()
+        spec = self.declared.get(key)
+        if key not in record and spec is not None:
+            return _empty_value(spec)
+        value = record.get(key)
+        # Como no banco do Protheus, campo caractere vem com o tamanho do dicionario.
+        if (spec is not None and isinstance(value, str) and str(spec.get("tipo", "C")).upper() == "C"
+                and spec.get("tamanho")):
+            return value.ljust(int(spec["tamanho"]))
+        return value
 
 
 class _StatementRuntime(AdvPLObject):
@@ -702,7 +775,8 @@ class FixtureInterpreter(Interpreter):
         self._aliases = {
             alias: _AliasRuntime(
                 table.get("registros", []) if isinstance(table, dict) else table,
-                table.get("indices", {}) if isinstance(table, dict) else None,
+                (table.get("indices") or STANDARD_INDEXES.get(alias.upper(), {}))
+                if isinstance(table, dict) else None,
                 table.get("apelidosIndices", {}) if isinstance(table, dict) else None,
                 table.get("campos", []) if isinstance(table, dict) else None,
             )
@@ -718,6 +792,9 @@ class FixtureInterpreter(Interpreter):
         self._transaction_snapshot = None
         self._current_alias = next(iter(self._aliases), None)
         self._locked_alias = None
+        self._auto_log = []
+        self._fun_name = None
+        self._named_locks = set()
         self._record_locks = {}
         self._number_reservations = {}
         self._prepared_company = None
@@ -1114,6 +1191,53 @@ class FixtureInterpreter(Interpreter):
         if isinstance(result, bool) or not isinstance(result, (int, float)):
             raise AdvPLRuntimeError(f"Ambiente {name} deve ser numerico")
         return result
+
+    def _alias_fields(self, name):
+        """Estrutura do alias: os 'campos' da tabela no mock ou, num alias de consulta,
+        as colunas do resultado."""
+        name = str(name).upper()
+        table = self.fixture.tabelas.get(name)
+        fields = table.get("campos", []) if isinstance(table, dict) else []
+        if fields:
+            return [field for field in fields if isinstance(field, dict) and "nome" in field]
+        alias = self._get_alias(name)
+        result = []
+        for record in alias.records[:1]:
+            for key, value in record.items():
+                if key in ("D_E_L_E_T_", "R_E_C_N_O_"):
+                    continue
+                kind = ("N" if isinstance(value, (int, float)) and not isinstance(value, bool)
+                        else "L" if isinstance(value, bool)
+                        else "D" if isinstance(value, AdvPLDate) else "C")
+                result.append({"nome": key, "tipo": kind, "tamanho": len(value) if isinstance(value, str) else 0})
+        return result
+
+    def _field_spec(self, field_name):
+        wanted = str(field_name).strip().upper()
+        for table in self.fixture.tabelas.values():
+            for field in (table.get("campos", []) if isinstance(table, dict) else []):
+                if isinstance(field, dict) and str(field.get("nome", "")).upper() == wanted:
+                    return field
+        return None
+
+    def _open_query(self, alias_name, sql, params, columns):
+        """Executa a consulta sobre as tabelas do mock e abre o resultado no alias."""
+        from sql_runtime import convert_field, execute
+        tables = {}
+        for name, table in self.fixture.tabelas.items():
+            runtime = self._aliases.get(name)
+            fields = table.get("campos", []) if isinstance(table, dict) else []
+            tables[name] = (fields, runtime.records if runtime else [])
+        records = execute(sql, list(params or []), tables)
+        for column in columns or []:
+            field, kind = str(column[0]).upper(), str(column[1]).upper()
+            for record in records:
+                if field in record:
+                    record[field] = convert_field(record[field], kind)
+        name = alias_name.upper()
+        self._aliases[name] = _AliasRuntime(records)
+        self._current_alias = name
+        return None
 
     def _get_alias(self, name):
         key = str(name).upper()
@@ -1676,6 +1800,11 @@ class FixtureInterpreter(Interpreter):
         def b_dbusearea(args):
             if not 3 <= len(args) <= 6:
                 raise AdvPLRuntimeError("DbUseArea espera lNew, cDriver, cName, cAlias e opcoes")
+            from sql_runtime import QueryRef
+            if isinstance(args[2], QueryRef):
+                if len(args) < 4 or not isinstance(args[3], str) or not args[3]:
+                    raise AdvPLRuntimeError("DbUseArea com TCGenQry espera o alias do resultado")
+                return self._open_query(args[3], args[2].sql, [], [])
             name = args[3] if len(args) >= 4 and args[3] else args[2]
             if not isinstance(name, str) or not name:
                 raise AdvPLRuntimeError("DbUseArea espera alias textual")
@@ -1704,11 +1833,20 @@ class FixtureInterpreter(Interpreter):
                 raise AdvPLRuntimeError("xFilial sem alias e sem area corrente")
             table = self.fixture.tabelas.get(alias, {})
             records = table.get("registros", []) if isinstance(table, dict) else table
-            field = f"{alias}_FILIAL"
-            if records and field in records[0]:
-                return records[0][field]
             branch = self.globals.get(self.name_policy.key("CFILANT"))
-            return self._prepared_branch or (branch if isinstance(branch, str) and branch else "01")
+            branch = self._prepared_branch or (branch if isinstance(branch, str) and branch else "01")
+            sharing = str(table.get("compartilhamento", "")).upper() if isinstance(table, dict) else ""
+            if sharing == "C":
+                return " " * len(branch)
+            if sharing == "E":
+                return branch
+            # Sem compartilhamento declarado: a filial do primeiro registro (tabelas S usam
+            # o prefixo sem o S: SC5 -> C5_FILIAL) ou a filial corrente.
+            prefix = alias[1:] if len(alias) == 3 and alias.startswith("S") else alias
+            for field in (f"{prefix}_FILIAL", f"{alias}_FILIAL"):
+                if records and isinstance(records[0], dict) and field in records[0]:
+                    return records[0][field]
+            return branch
 
         def b_posicione(args):
             if len(args) != 4:
@@ -1779,6 +1917,142 @@ class FixtureInterpreter(Interpreter):
             if not isinstance(value, AdvPLDate):
                 raise AdvPLRuntimeError("DDATABASE deve estar em formato AAAA-MM-DD")
             return value
+
+        def b_embedded_sql(args):
+            require_count("BeginSql", args, 4)
+            alias, sql, params, columns = args
+            if not isinstance(alias, str) or not alias:
+                raise AdvPLRuntimeError("BeginSql Alias espera um alias textual")
+            return self._open_query(alias, sql, params, columns)
+
+        def b_tcgenqry(args):
+            if not args or not isinstance(args[-1], str):
+                raise AdvPLRuntimeError("TCGenQry espera o texto da consulta no terceiro argumento")
+            from sql_runtime import QueryRef
+            return QueryRef(args[-1])
+
+        def b_mpsysopenquery(args):
+            if not 2 <= len(args) <= 4 or not isinstance(args[0], str) or not isinstance(args[1], str):
+                raise AdvPLRuntimeError("MPSysOpenQuery espera a consulta e o alias")
+            columns = []
+            if len(args) >= 3 and isinstance(args[2], list):
+                columns = [list(item) + [0] * (4 - len(item)) for item in args[2]]
+            return self._open_query(args[1], args[0], list(args[3]) if len(args) == 4 and args[3] else [], columns)
+
+        def b_tcsetfield(args):
+            if not 3 <= len(args) <= 5:
+                raise AdvPLRuntimeError("TCSetField espera alias, campo, tipo, tamanho e decimais")
+            from sql_runtime import convert_field
+            alias = self._get_alias(str(args[0]).upper())
+            field, kind = str(args[1]).upper(), str(args[2]).upper()
+            for record in alias.records:
+                if field in record:
+                    record[field] = convert_field(record[field], kind)
+            return None
+
+        def current_fields():
+            if not self._current_alias:
+                raise AdvPLRuntimeError("Nenhuma area de trabalho selecionada")
+            return self._alias_fields(self._current_alias)
+
+        def b_fieldpos(args):
+            require_count("FieldPos", args, 1)
+            wanted = str(args[0]).upper()
+            return next((index for index, field in enumerate(current_fields(), start=1)
+                         if field["nome"].upper() == wanted), 0)
+
+        def b_fieldget(args):
+            require_count("FieldGet", args, 1)
+            fields = current_fields()
+            index = int(args[0]) - 1
+            if not 0 <= index < len(fields):
+                raise AdvPLRuntimeError("FieldGet: campo fora da estrutura")
+            return self._get_alias(self._current_alias).field(fields[index]["nome"])
+
+        def b_dbstruct(args):
+            require_count("DbStruct", args, 0)
+            return [[field["nome"].upper(), str(field.get("tipo", "C")).upper(),
+                     int(field.get("tamanho", 0)), int(field.get("decimais", 0))]
+                    for field in current_fields()]
+
+        def b_tamsx3(args):
+            require_count("TamSX3", args, 1)
+            spec = self._field_spec(args[0])
+            if spec is None or "tamanho" not in spec:
+                raise AdvPLRuntimeError(
+                    f"TamSX3: campo '{args[0]}' sem tamanho no mock; declare em 'campos' da tabela "
+                    '{"nome": ..., "tipo": ..., "tamanho": ..., "decimais": ...}'
+                )
+            return [int(spec["tamanho"]), int(spec.get("decimais", 0)), str(spec.get("tipo", "C")).upper()]
+
+        def b_avkey(args):
+            require_count("AvKey", args, 2)
+            value = args[0]
+            spec = self._field_spec(args[1])
+            if spec is None or "tamanho" not in spec:
+                raise AdvPLRuntimeError(f"AvKey: campo '{args[1]}' sem tamanho no mock")
+            if isinstance(value, str):
+                return value[:int(spec["tamanho"])].ljust(int(spec["tamanho"]))
+            return value
+
+        def b_msexecauto(args):
+            if not args or not isinstance(args[0], AdvPLBlock):
+                raise AdvPLRuntimeError("MSExecAuto espera um bloco de codigo e os parametros da rotina")
+            return self.invoke_block(args[0], list(args[1:]))
+
+        def make_routine(routine):
+            def run(args):
+                from execauto_runtime import ExecAutoSimulator
+                values = [a.get() if isinstance(a, VariableReference) else a for a in args]
+                header, items, operation = (values + [None, None, None])[:3]
+                errors = ExecAutoSimulator(self).run(routine, header, items or [], operation)
+                self._auto_log = list(errors)
+                self.assign_existing("LMSERROAUTO", bool(errors))
+                if errors:
+                    print(f"[EXECAUTO] {routine} recusou: " + " | ".join(errors))
+                return None
+            return run
+
+        def b_getautogrlog(args):
+            require_count("GetAutoGRLog", args, 0)
+            log, self._auto_log = self._auto_log, []
+            return log
+
+        def b_funname(args):
+            if len(args) > 1:
+                raise AdvPLRuntimeError("FunName espera no maximo um argumento")
+            if self._fun_name is None:
+                return str(self.fixture.get_environment("FUNNAME", default=""))
+            return self._fun_name
+
+        def b_setfunname(args):
+            require_count("SetFunName", args, 1)
+            self._fun_name = str(args[0])
+            return None
+
+        def b_lockbyname(args):
+            if not 1 <= len(args) <= 4:
+                raise AdvPLRuntimeError("LockByName espera nome e indicadores de empresa e filial")
+            name = str(args[0])
+            if name in self._named_locks:
+                return False
+            self._named_locks.add(name)
+            return True
+
+        def b_unlockbyname(args):
+            if not 1 <= len(args) <= 4:
+                raise AdvPLRuntimeError("UnLockByName espera nome e indicadores de empresa e filial")
+            self._named_locks.discard(str(args[0]))
+            return None
+
+        def b_fwnoaccent(args):
+            require_count("FWNoAccent", args, 1)
+            import unicodedata
+            value = args[0]
+            if not isinstance(value, str):
+                return value
+            decomposed = unicodedata.normalize("NFD", value)
+            return "".join(ch for ch in decomposed if unicodedata.category(ch) != "Mn")
 
         def b_changequery(args):
             require_count("ChangeQuery", args, 1)
@@ -1907,7 +2181,7 @@ class FixtureInterpreter(Interpreter):
                           "DBSEEK", "MSSEEK", "DBSKIP", "DBSETORDER", "DBSETFILTER",
                           "DBDELETE", "DBRLOCK", "DBRLOCKLIST", "DBUNLOCK",
                           "DBCOMMIT", "DBORDERNICKNAME", "DBCLOSEAREA", "EOF",
-                          "RESTAREA", "FWRESTAREA"}:
+                          "RESTAREA", "FWRESTAREA", "FIELDPOS", "FIELDGET", "DBSTRUCT", "RECLOCK"}:
                 previous = self._current_alias
                 self._current_alias = str(args[0]).upper()
                 try:
@@ -1915,27 +2189,6 @@ class FixtureInterpreter(Interpreter):
                 finally:
                     if method != "DBCLOSEAREA" or previous != str(args[0]).upper():
                         self._current_alias = previous
-            table = self.fixture.tabelas.get(str(args[0]).upper(), {})
-            fields = table.get("campos", []) if isinstance(table, dict) else []
-            if method == "FIELDPOS":
-                require_count("FieldPos", method_args, 1)
-                return next(
-                    (index for index, field in enumerate(fields, start=1)
-                     if field.get("nome", "").upper() == str(method_args[0]).upper()),
-                    0,
-                )
-            if method == "FIELDGET":
-                require_count("FieldGet", method_args, 1)
-                index = int(method_args[0]) - 1
-                if not 0 <= index < len(fields):
-                    raise AdvPLRuntimeError("FieldGet: campo fora da estrutura")
-                return alias.field(fields[index]["nome"])
-            if method == "DBSTRUCT":
-                require_count("DbStruct", method_args, 0)
-                return [
-                    [field["nome"], field["tipo"], field.get("tamanho", 0), 0]
-                    for field in fields
-                ]
             if method in {"GETAREA", "FWGETAREA"}:
                 require_count(args[1], method_args, 0)
                 return [str(args[0]).upper(), alias.position]
@@ -2059,6 +2312,26 @@ class FixtureInterpreter(Interpreter):
         builtins["DBSETFILTER"] = b_dbsetfilter
         builtins["DBORDERNICKNAME"] = b_dbordernickname
         builtins["DBUSEAREA"] = b_dbusearea
+        builtins["TESTLABEMBEDDEDSQL"] = b_embedded_sql
+        builtins["MSEXECAUTO"] = b_msexecauto
+        from execauto_runtime import ROUTINES
+        for routine in ROUTINES:
+            builtins[routine] = make_routine(routine)
+        builtins["GETAUTOGRLOG"] = b_getautogrlog
+        builtins["FUNNAME"] = b_funname
+        builtins["SETFUNNAME"] = b_setfunname
+        builtins["LOCKBYNAME"] = b_lockbyname
+        builtins["UNLOCKBYNAME"] = b_unlockbyname
+        builtins["FWNOACCENT"] = b_fwnoaccent
+        builtins["FWSM0UTIL"] = lambda args: _SM0UtilRuntime(self)
+        builtins["FIELDPOS"] = b_fieldpos
+        builtins["FIELDGET"] = b_fieldget
+        builtins["DBSTRUCT"] = b_dbstruct
+        builtins["TAMSX3"] = b_tamsx3
+        builtins["AVKEY"] = b_avkey
+        builtins["TCGENQRY"] = b_tcgenqry
+        builtins["MPSYSOPENQUERY"] = b_mpsysopenquery
+        builtins["TCSETFIELD"] = b_tcsetfield
         builtins["RECLOCK"] = b_reclock
         builtins["GETSXENUM"] = b_getsxenum
         builtins["MSUNLOCK"] = b_msunlock
@@ -2257,11 +2530,16 @@ def _adapt_advpl_line(line):
 
 
 def adapt_headless_ui(source):
+    from sql_runtime import _BEGIN as _BEGIN_SQL, adapt_begin_sql
     lines = []
     source_lines = source.splitlines()
     index = 0
     while index < len(source_lines):
         line = source_lines[index]
+        if _BEGIN_SQL.match(line):
+            generated, index = adapt_begin_sql(source_lines, index)
+            lines.extend(generated)
+            continue
         dialog = _DEFINE_MSDIALOG.match(line)
         option = _ADD_OPTION.match(line)
         multiget = _TMULTIGET_ASSIGN.match(line)

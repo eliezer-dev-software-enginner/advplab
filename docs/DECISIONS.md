@@ -533,3 +533,27 @@
 - **Leitura textual:** expressoes regulares sobre o fonte sem comentarios, nao o parser do LivrePL, para tambem cobrir fontes que o AdvPLab ainda nao interpreta (BeginSql, MSExecAuto). Uma funcao so e listada se nao estiver nos fontes carregados com aquele fonte (ele e o grafo `//usePrw`) nem nos builtins do AdvPLab, comparados diretamente com o runtime. Funcoes chamadas dentro de `ALIAS->(...)`, que o AdvPLab simula nesse contexto, ficam de fora.
 - **Valores modelo:** texto vazio, zero para campos de quantidade e valor, `null` para retornos, `.T.` para `MsgYesNo` e para o botao de confirmar. Assim o mock valida e executa os fontes de imediato, e os comentarios indicam o que ajustar. Tipos de campo sao estimados pelo nome (`N` ou `C`).
 - **Validacao:** com o mock gerado e sem ajuste, cinco dos sete fontes do GAP013 validam (os outros dois param em `BeginSql`), os dois cenarios de API e os pontos de entrada executam, e `G13TExec(1)` faz o POST simulado. O mock gerado carrega nas 31 pastas de fontes do workspace. Tres testes em `tests/test_mock_scan.py`.
+
+## ADR-069 — SQL executado sobre as tabelas do mock
+
+- **Data:** 26/11/2026
+- **Contexto:** O Eliezer pediu a validacao integral do GAP013 sem alterar o codigo. `UGAP013C`, `UGAP013P` e `UGAP013F` usam `BeginSql` e `TCGenQry`, e a gravacao do pedido so se confirma por uma consulta seguinte.
+- **Decisao:** executar o SQL num SQLite em memoria montado a cada consulta com o estado atual das tabelas do mock, em vez de exigir resultados prontos por consulta. O bloco `BeginSql` vira uma chamada interna na adaptacao de linhas (numeros de linha mantidos); `%exp%` e `%xfilial%` viram parametros vinculados; colunas texto usam `COLLATE RTRIM` (comparacao do SQL Server com espacos a direita); datas vao como `AAAAMMDD`.
+- **Alternativa descartada:** `consultas` com registros prontos por consulta: nao testa o `WHERE` e exige prever o resultado de cada consulta, inclusive as que dependem de gravacoes da propria execucao.
+- **Limite:** dialeto do SQLite com adaptacoes pontuais de T-SQL; funcoes de um banco especifico geram erro com a consulta.
+
+## ADR-070 — MATA410 simulada no `MSExecAuto`
+
+- **Data:** 26/11/2026
+- **Decisao:** `MSExecAuto` avalia o bloco; `MATA410` grava SC5/SC6 em memoria (3, 4 com `LINPOS`/`AUTDELETA`, 5), confere dicionario e cadastros presentes no mock, preenche `C6_CF` pela TES (6 no lugar de 5 entre UFs diferentes) e, na recusa, liga `lMsErroAuto` e preenche `GetAutoGRLog`. `funcoes` com `{"MATA410": {"erro": [...]}}` forca a recusa. Gatilhos e calculo fiscal ficam fora e estao documentados.
+
+## ADR-071 — Dicionario e campos caractere com tamanho
+
+- **Data:** 26/11/2026
+- **Decisao:** `campos` aceita `tamanho` e `decimais`; `TamSX3`, `AvKey` e `DbStruct` os usam (`TamSX3` sem tamanho falha dizendo o que declarar). O campo caractere lido do alias vem completado com espacos ate o tamanho, como no banco: o GAP013 grava `Left(cMotivo, Len(SC5->C5_XMOTVLF))`, que dava texto vazio com o valor curto do mock. `xFilial` passou a procurar `C5_FILIAL` (prefixo sem o S) e aceita `compartilhamento` C/E. Indice 1 padrao para tabelas comuns quando o mock nao declara `indices`.
+
+## ADR-072 — User Functions carregadas da pasta do projeto
+
+- **Data:** 26/11/2026
+- **Contexto:** No Protheus todos os fontes estao no RPO; o GAP013 chama `U_UGAP013C`, `U_UGAP013P` e `U_UGAP013F` de outros arquivos sem `//usePrw`, e `usePrw` nao aceita `.tlpp`.
+- **Decisao:** `-run` e `-validate` procuram as `U_` ausentes nos fontes da pasta do projeto (a do mock, com subpastas, ate 500 fontes) e carregam os arquivos que as definem, informando em `[PROJETO]`. Uma `U_` em `funcoes` prevalece sobre o fonte; `Static Function` continua restrita ao arquivo. O `--init` deixou de listar essas `U_` em `funcoes`.

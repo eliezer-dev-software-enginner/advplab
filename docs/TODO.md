@@ -22,8 +22,11 @@
   (`respostasHttp`), mocks com JSON e referencias e gerador `--api` (26/11/2026, ADR-064 a 067).
 - [ ] REST ADVPL classico (`WSRESTFUL`/`WSMETHOD` com `::SetResponse`, `::GetContent`) e
   `HttpGet`/`HttpPost`/`HttpQuote`, quando aparecerem num caso real.
-- [ ] SQL embutido (`BeginSql ... EndSql` com `%xfilial%`, `%table%`, `%notDel%`) e
-  `MSExecAuto`: bloqueiam `UGAP013C.prw` e `UGAP013P.tlpp` do GAP013.
+- [x] SQL embutido (`BeginSql`), `TCGenQry`, `MPSysOpenQuery` e `TCSetField` sobre as
+  tabelas do mock; `MSExecAuto` com a MATA410; dicionario (`TamSX3`, `AvKey`, `DbStruct`);
+  `U_` de outros fontes da pasta; GAP013 validado de ponta a ponta (26/11/2026, ADR-069 a 072).
+- [ ] Outras rotinas automaticas (MATA010, MATA030, MATA103...) quando aparecerem num caso real.
+- [ ] `TCQuery` (comando) e `%Order:%` no `BeginSql`.
 - [x] Runner do DGB Knowledge Hub (`dgb-knowledge-ai/runner`): `cenario_api` em
   `/executar` e secoes de API no guia de `/modelo-mock` (26/11/2026).
 - [x] `ALIAS->(FWGetArea())` e `ALIAS->(FWRestArea(a))`, usados pelos pontos de entrada
@@ -32,7 +35,6 @@
   externas, ambiente, dialogos, MsgYesNo, rotas REST e FWRest) (26/11/2026, ADR-068).
 - [ ] Runner do DGB Knowledge Hub: `/modelo-mock` montar o mock a partir dos arquivos
   enviados (o leitor do `--init`), para o agente partir dele.
-- [ ] `TCGenQry` (`DbUseArea(..., TCGenQry(,,cQuery), ...)`): bloqueia `UGAP013F.prw` do GAP013.
 - [ ] `Alias()` sem argumento, para devolver o alias corrente.
 
 - [x] Comentar `cenariosMvc` nos JSONC de `--init` e `--mvc1`, listando `"incluir"` como unica operacao atualmente suportada (17/11/2026).

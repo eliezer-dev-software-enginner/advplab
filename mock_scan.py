@@ -192,6 +192,7 @@ class Scan:
         self.http = []
         self.configured = set()
         self.defined_in = {}          # funcao -> arquivo da pasta que a define
+        self.project_users = set()    # User Functions definidas em qualquer fonte da pasta
 
 
 _USE_PRW = re.compile(r"(?im)^\s*//\s*usePrw\s*\(\s*(['\"])([^'\"]+)\1\s*\)\s*$")
@@ -225,10 +226,13 @@ def scan_sources(paths, root, builtins=()):
         links[path] = [(path.parent / m.group(2)).resolve() for m in _USE_PRW.finditer(raw)]
         for name in names:
             scan.defined_in.setdefault(name, path.name)
+        # User Functions da pasta: o advplab as carrega como o RPO (executor.resolve_project_units).
+        scan.project_users.update(m.group(1).upper() for m in re.finditer(
+            r"^[ \t]*User[ \t]+Function[ \t]+(\w+)", code, re.I | re.M))
 
     for path, name, code in texts:
         scan.defined = set().union(*(definitions.get(p, set()) for p in _reachable(path.resolve(), {
-            k.resolve(): v for k, v in links.items()}) | {path}))
+            k.resolve(): v for k, v in links.items()}) | {path})) | scan.project_users
         _scan_parameters(scan, code)
         _scan_tables(scan, code)
         no_sql = _BEGIN_SQL.sub(lambda m: "\n" * m.group(0).count("\n"), code)
@@ -280,6 +284,13 @@ def _scan_tables(scan, code):
         alias = m.group(1)
         if re.fullmatch(r"[A-Z][A-Z0-9]{2}", alias.upper()) and not alias[0].islower():
             add(alias)
+    for m in re.finditer(r"GetSM0Data\s*\(", code, re.I):
+        add("SM0", "M0_CODIGO")
+        add("SM0", "M0_CODFIL")
+        args = _call_arguments(code, code.index("(", m.start()))
+        if len(args) >= 3:
+            for field in re.findall(r"[\"'](M0_\w+)[\"']", args[2], re.I):
+                add("SM0", field)
     for m in _SQL_FIELD.finditer(code):
         if m.group(1) in scan.tables or re.fullmatch(r"S[A-Z][A-Z0-9]|Z[A-Z0-9]{2}|[A-Z][0-9][A-Z0-9]", m.group(1)):
             add(m.group(1), m.group(2))
@@ -389,9 +400,12 @@ def _scan_http(scan, code):
 def _sample_record(alias, fields):
     record = {}
     prefix = alias[1:] if alias.startswith("S") else alias
-    for field in sorted(set(fields) | {f"{prefix}_FILIAL"}):
-        if field.endswith("_FILIAL"):
+    extra = set() if alias == "SM0" else {f"{prefix}_FILIAL"}
+    for field in sorted(set(fields) | extra):
+        if field.endswith("_FILIAL") or field == "M0_CODFIL":
             record[field] = ENVIRONMENT_DEFAULTS["CFILANT"]
+        elif field == "M0_CODIGO":
+            record[field] = ENVIRONMENT_DEFAULTS["CEMPANT"]
         elif _NUMERIC_FIELD.search(field):
             record[field] = 0
         else:

@@ -81,6 +81,52 @@ def discover_source_units(source_path, dependencies_first=False):
     return units
 
 
+def resolve_project_units(units, root_directory, mocked=()):
+    """Acrescenta os fontes da pasta do projeto que definem as User Functions chamadas
+    e nao encontradas, como o RPO faria (todos os fontes compilados juntos). Funcoes
+    simuladas em 'funcoes' do mock nao sao carregadas: o mock prevalece."""
+    from mock_scan import _CALL, _FUNCTION_DEF, _find_sources, _read, blank_strings, strip_comments
+
+    mocked = {str(name).upper() for name in mocked}
+    loaded = {Path(path).resolve() for path, _ in units}
+    index = {}
+    for path in _find_sources(Path(root_directory)):
+        code = strip_comments(_read(path))
+        for match in re.finditer(r"^[ \t]*User[ \t]+Function[ \t]+(\w+)", code, re.I | re.M):
+            index.setdefault(match.group(1).upper(), path.resolve())
+    added = []
+    pending = list(units)
+    while pending:
+        defined = set()
+        calls = set()
+        for _, source in units:
+            code = blank_strings(strip_comments(source))
+            defined.update(m.group(1).upper() for m in _FUNCTION_DEF.finditer(code))
+            calls.update(m.group(1).upper()[2:] for m in _CALL.finditer(code)
+                         if m.group(1).upper().startswith("U_"))
+        pending = []
+        for name in sorted(calls - defined):
+            path = index.get(name)
+            if path is None or path in loaded or f"U_{name}" in mocked:
+                continue
+            loaded.add(path)
+            unit = (path, _read_source(path))
+            units.append(unit)
+            pending.append(unit)
+            added.append(path.name)
+    if added:
+        print("[PROJETO] User Functions carregadas da pasta: " + ", ".join(added))
+    return units
+
+
+def _project_root(source_path, fixture_path=None):
+    if fixture_path is not None:
+        root = Path(fixture_path).resolve().parent
+        if Path(source_path).resolve().is_relative_to(root):
+            return root
+    return Path(source_path).resolve().parent
+
+
 def discover_entry(source):
     match = _USER_FUNCTION.search(source)
     if not match:
@@ -124,9 +170,10 @@ def execute_file(source_path, fixture_path=None, entry=None, args=None,
     if not source_path.is_file():
         raise FixtureError(f"Fonte PRW nao encontrado: '{source_path}'")
     fixture_path = Path(fixture_path).resolve() if fixture_path else discover_fixture(source_path)
-    source_units = discover_source_units(source_path)
-    source = source_units[0][1]
     fixture = Fixture.from_file(fixture_path)
+    source_units = resolve_project_units(
+        discover_source_units(source_path), _project_root(source_path, fixture_path), fixture.funcoes)
+    source = source_units[0][1]
     try:
         entry = entry or discover_entry(source)
         return run_sources(
@@ -176,16 +223,19 @@ def validate_file(source_path, fixture_path=None, name_profile="modern"):
     source_path = Path(source_path).resolve()
     if not source_path.is_file():
         raise FixtureError(f"Fonte PRW nao encontrado: '{source_path}'")
+    resolved_fixture = None
     if fixture_path:
-        fixture = Fixture.from_file(Path(fixture_path).resolve())
+        resolved_fixture = Path(fixture_path).resolve()
+        fixture = Fixture.from_file(resolved_fixture)
     else:
         try:
-            discovered_fixture = discover_fixture(source_path)
+            resolved_fixture = discover_fixture(source_path)
         except FixtureError:
             fixture = Fixture()
         else:
-            fixture = Fixture.from_file(discovered_fixture)
-    source_units = discover_source_units(source_path)
+            fixture = Fixture.from_file(resolved_fixture)
+    source_units = resolve_project_units(
+        discover_source_units(source_path), _project_root(source_path, resolved_fixture), fixture.funcoes)
     source = source_units[0][1]
     try:
         program = compile_sources(

@@ -83,6 +83,8 @@ IDs literais de `GetValue('SUBMODELO', 'CAMPO')` tambem sao comparados aos IDs d
 | `semantic.py` | Valida identificadores e chamadas contra simbolos e funcoes conhecidas |
 | `executor.py` | Descobre entrada/fixture, valida e executa pelo interpretador |
 | `main.py` | CLI `advplab --init`, `--mvc1`, `--api`, `-run` (com `--mvc-case`, `--api-case`, `--api-all`) e `-validate` |
+| `sql_runtime.py` | `BeginSql`, `TCGenQry`, `MPSysOpenQuery`: SQL executado num SQLite em memoria com as tabelas do mock |
+| `execauto_runtime.py` | `MSExecAuto` com a MATA410 gravando SC5/SC6 em memoria |
 | `mock_scan.py` | Le os fontes da pasta e monta o `mock.jsonc` do `--init` ja preenchido |
 | `scaffold.py` | Gera projetos MVC1 e de API, README, AGENTS, `.gitignore` e a skill `monasteiro` |
 | `rest_runtime.py` | Rotas REST TLPP (anotacoes + `oRest`), `cenariosApi`, cliente `FWRest` e `respostasHttp` |
@@ -318,8 +320,7 @@ gravacao 201 com `U_UGAP013C`/`U_UGAP013P` simulados, o segundo preenchendo `@oP
 enviados e mostra a mensagem final. Os pontos de entrada `PE_M410PVNF.prw` e
 `PE_M460MARK.prw` rodam com `U_UGAP013F` simulado, `PARAMIXB` no `ambiente` e registros de
 `SC5`/`SC9`: devolvem `.F.` com o bloqueio fiscal e `.T.` com a aprovacao.
-`UGAP013F.prw` depende de `TCGenQry`. `UGAP013C.prw` e `UGAP013P.tlpp` continuam fora: usam
-`BeginSql` e `MSExecAuto`.
+Desde a validacao integral (ver abaixo), os sete fontes rodam.
 
 ## `--init` preenchido a partir dos fontes (26/11/2026)
 
@@ -329,3 +330,24 @@ funcoes que faltam (com `referencias` para argumentos `@`), ambiente, dialogos,
 `MsgYesNo`, cenarios de API e respostas `FWRest`, com comentarios de origem. Sem fontes,
 o modelo continua o de antes. A leitura e textual. Com o mock gerado e sem ajuste, cinco dos sete
 fontes do GAP013 validam e executam. Ver ADR-068.
+
+## GAP013 validado de ponta a ponta (26/11/2026)
+
+Sem alterar os fontes do GAP013 (hash conferido), os sete fontes validam e executam numa
+copia com mock de cadastros (SA1, SB1, SF4, SE4, SM0), regras FISA170 (F21-F24, F2B) e
+pedidos (SC5, SC6, SC9):
+
+- `UGAP013W.tlpp` com `UGAP013C`/`UGAP013P` reais: 10 cenarios (tenant ausente, JSON
+  invalido, validacao ok, cliente bloqueado, CEP e UF divergentes, inclusao 201 pela
+  MATA410 simulada, alteracao 200, alteracao com liberacao na SC9 409, mesma revisao com
+  dados diferentes 409) e a recusa da MATA410 (422);
+- `PE_M410PVNF` + `UGAP013F`: pedido fora do GAP013 (.T.), com regra fiscal SP->RJ
+  (.T., status 1) e sem regra (.F., status 2 e motivo gravado);
+- `PE_M460MARK`: marcas que aprovam, bloqueiam, nao selecionam nada e invertidas;
+- `PE_MA410MNU`: menu, `G13Testes` e `G13TExec(1|2)` com resposta 201 e 422.
+
+Foi preciso: SQL sobre as tabelas do mock (`sql_runtime.py`), MATA410 (`execauto_runtime.py`),
+dicionario com tamanho, padding de campos caractere, `xFilial` corrigido (prefixo sem S),
+`RecLock`/`FWGetArea` dentro de alias, `U_` carregadas da pasta e, no LivrePL, `^` e `SHA256`.
+Os pontos de entrada rodaram por um fonte de teste que posiciona o SC5 e declara `ParamIXB`,
+como o Protheus faz antes de chama-los.

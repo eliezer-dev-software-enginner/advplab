@@ -161,7 +161,7 @@ O comando cria `mock.jsonc` na pasta atual com todas as secoes comentadas. Quand
 |---|---|
 | `parametros` | cada `GetMV`/`SuperGetMV`/`GetNewPar`, com o valor padrao do fonte quando ele e literal |
 | `tabelas` | cada alias usado (`SC5->`, `xFilial("SC5")`, `RetSqlName`, `DbSelectArea`, `%table:%`, `TamSX3("C5_NUM")`), com os campos lidos, o campo de filial e um registro modelo |
-| `funcoes` | funcoes chamadas que nao estao nos fontes carregados nem no AdvPLab, como `MSExecAuto` ou um `U_` de outro arquivo sem `//usePrw`; argumentos passados com `@` viram `referencias`; `Aviso` recebe o botao 1 |
+| `funcoes` | funcoes chamadas que nao estao nos fontes da pasta nem no AdvPLab (as `U_` de outros fontes da pasta sao carregadas, como no RPO); argumentos passados com `@` viram `referencias`; `Aviso` recebe o botao 1 |
 | `ambiente` | `cEmpAnt`, `cFilAnt`, `dDataBase` e as variaveis publicas lidas (`ParamIXB`, `Inclui`, `Altera`, `aRotina`, `__cUserId`, `MV_PAR01`...) |
 | `dialogos` | cada `DEFINE MSDIALOG`, com as variaveis de `MSGET`/`COMBOBOX`/`CHECKBOX` e a do botao de confirmar |
 | `especificidadesPrw` | cada `MsgYesNo` com texto literal, respondendo `.T.` |
@@ -286,6 +286,80 @@ devolve o verbo; `setResponse()` concatena; `setStatusCode()` troca o status (pa
 `updateKeyHeaderResponse()`/`setHeaderResponse()` substituem cabecalhos;
 `resetResponse()` limpa corpo e status e `resetMessageResponse()` limpa so o corpo. Fora de
 um cenario de API, usar `oRest` gera erro explicando como executar a rota.
+
+### SQL embutido e consultas
+
+`BeginSql ... EndSql`, `DbUseArea(..., TCGenQry(,,cQuery), cAlias, ...)` e
+`MPSysOpenQuery(cQuery, cAlias)` executam o SQL de verdade sobre as `tabelas` do mock,
+num SQLite em memoria montado a cada consulta com o estado atual (inclusive o que a
+execucao gravou com `RecLock` ou `MSExecAuto`). O `WHERE`, os `JOIN`s e os `EXISTS` do
+fonte sao testados com os dados do mock, sem resultados prontos:
+
+```advpl
+BeginSql Alias cAlias
+    column C5_XREV as Numeric(6,0)
+    SELECT C5_NUM, C5_XREV, D_E_L_E_T_ AS EXCLUIDO
+      FROM %table:SC5% SC5
+     WHERE SC5.C5_FILIAL = %xfilial:SC5%
+       AND SC5.C5_XSOLIC = %exp:cSolicId%
+       AND SC5.%notDel%
+EndSql
+```
+
+- `%table:SC5%` e `RetSqlName("SC5")` viram a tabela `SC5`; `%xfilial:%` e `%exp:%` sao
+  parametros vinculados, avaliados no AdvPL; `%notDel%` vira `D_E_L_E_T_ = ' '`;
+- cada tabela ganha `D_E_L_E_T_` (`"*"` nos registros excluidos) e `R_E_C_N_O_`;
+- texto compara ignorando espacos a direita, como o SQL Server: um valor gravado com
+  `PadR` casa com um literal curto; datas vao ao banco como `AAAAMMDD`;
+- `column X as Date|Numeric(t,d)|Logical` e `TCSetField` convertem o resultado;
+- e o dialeto do SQLite, com `TOP n`, `ISNULL`, `LEN` e `WITH (NOLOCK)` adaptados. Uma
+  coluna ou tabela que falta no mock gera erro dizendo o que declarar.
+
+### Dicionario: `TamSX3`, `AvKey`, `DbStruct`
+
+`campos` da tabela aceita `tamanho` e `decimais`. Com eles, `TamSX3("C6_VALOR")` devolve
+`{14, 2, "N"}`, `AvKey(cValor, "C5_NUM")` completa com espacos, `DbStruct()` traz tipo,
+tamanho e decimais, e o campo caractere lido do alias vem com o tamanho do dicionario
+(como no banco). Um campo declarado e ausente no registro devolve o vazio do tipo.
+`"compartilhamento": "C"` na tabela faz `xFilial` devolver a filial em branco; `"E"`
+devolve `cFilAnt`. Sem `indices`, SA1, SA2, SB1, SC5, SC6, SC9, SE4, SF2 e SF4 usam o
+indice 1 padrao do Protheus no `DbSeek`.
+
+### `MSExecAuto` com a MATA410
+
+`MSExecAuto({|a, b, c| MATA410(a, b, c)}, aCab, aItens, nOpc)` grava o pedido nas tabelas
+do mock, para que o SQL e o `DbSeek` seguintes o encontrem:
+
+- 3 inclui (numeracao seguinte de `C5_NUM` na filial), 4 altera (itens com
+  `{"LINPOS", "C6_ITEM", cItem}` alteram o existente e `{"AUTDELETA", "S", Nil}` o
+  excluem), 5 exclui;
+- confere o dicionario (`campos` de SC5/SC6) e os cadastros presentes no mock: cliente
+  (SA1), produto (SB1), TES (SF4), condicao (SE4); `C6_CF` vem de `F4_CF`, com 6 no
+  lugar do 5 quando a UF do cliente difere da UF da filial (`SM0`);
+- recusa: `lMsErroAuto` fica `.T.` e `GetAutoGRLog()` devolve as mensagens. Para forcar
+  uma recusa: `"funcoes": [{"MATA410": {"erro": ["mensagem"]}}]`;
+- `Begin Transaction`/`DisarmTransaction()` desfazem a gravacao.
+
+Gatilhos, calculos fiscais e as demais validacoes da MATA410 real nao sao reproduzidos.
+
+### User Functions de outros fontes da pasta
+
+No Protheus todos os fontes estao no RPO. Aqui, quando o fonte chama uma `U_` que nao
+esta nele nem no grafo `//usePrw`, o AdvPLab procura a definicao nos fontes da pasta do
+projeto (a do `mock.jsonc`, com subpastas) e a carrega:
+
+```text
+[PROJETO] User Functions carregadas da pasta: UGAP013C.prw, UGAP013P.tlpp
+```
+
+Uma `U_` simulada em `funcoes` prevalece sobre o fonte. `Static Function` continua
+restrita ao proprio arquivo.
+
+### Outras funcoes do Protheus
+
+`FWSM0Util():GetSM0Data(cEmp, cFil, {"M0_ESTENT"})` le a tabela `SM0` do mock;
+`LockByName`/`UnLockByName` controlam travas por nome na execucao; `FunName`/`SetFunName`;
+`FWNoAccent`; `SHA256` (no LivrePL).
 
 ### Clientes `FWRest` e funcoes simuladas com JSON
 
@@ -815,7 +889,7 @@ O SQL é montado e seus parâmetros são vinculados pela lógica original, mas n
 - os controles `SAY`, `GET` e `BUTTON` não possuem interação visual; `dialogos` injeta o estado final esperado;
 - funções nativas simuladas não aceitam argumentos `@`; a passagem por referência vale para funções de usuário e para mocks com `referencias`;
 - APIs REST: não há porta HTTP, autenticação, prefixo `/rest` do `appserver.ini`, CORS, `WSRESTFUL` (ADVPL clássico) nem `HttpGet`/`HttpPost`; o cliente usa somente `FWRest`;
-- SQL embutido (`BeginSql ... EndSql`) e `MSExecAuto` ainda não são interpretados;
+- SQL roda no dialeto do SQLite (com `TOP`, `ISNULL`, `LEN` e `NOLOCK` adaptados); `MSExecAuto` só simula a MATA410, sem gatilhos nem cálculo fiscal; outras rotinas automáticas precisam de um retorno em `funcoes`;
 - a exportação é validada em memória e não cria um `.xls` físico;
 - `FWExecStatement` não interpreta SQL nem aplica automaticamente os filtros aos registros do fixture;
 - `DbSetOrder` usa os campos de `indices` quando configurados; sem eles, `DbSeek` usa a ordem dos campos do registro como chave de prefixo. Nao interpreta indices SX2/SIX;

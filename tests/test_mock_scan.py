@@ -29,6 +29,7 @@ User Function ZROT()
     EndIf
     TamSX3("C6_VALOR")
     ConOut(FwGetUserName(__cUserId))
+    ConOut(FWSM0Util():GetSM0Data(cEmpAnt, cFilAnt, {"M0_ESTENT"})[1][2])
 Return lOk
 '''
 
@@ -104,15 +105,16 @@ class InitScanTests(unittest.TestCase):
         self.assertEqual([{"MV_ZADMIN": "000001"}, {"MV_ZDIAS": 30}, {"MV_ZSEMPAD": ""}], data["parametros"])
 
         tables = {next(iter(item)): item[next(iter(item))] for item in data["tabelas"]}
-        self.assertEqual({"SA1", "SC5", "SC6"}, set(tables))
+        self.assertEqual({"SA1", "SC5", "SC6", "SM0"}, set(tables))
+        self.assertEqual([{"M0_CODFIL": "01", "M0_CODIGO": "01", "M0_ESTENT": ""}], tables["SM0"]["registros"])
         self.assertEqual([{"C5_FILIAL": "01", "C5_NUM": "", "C5_XSOLIC": ""}], tables["SC5"]["registros"])
         self.assertIn({"nome": "C5_XSOLIC", "tipo": "C"}, tables["SC5"]["campos"])
 
         functions = {next(iter(item)): item[next(iter(item))] for item in data["funcoes"]}
         self.assertEqual({"retorno": None, "referencias": {"2": None}}, functions["U_ZEXTERNA"])
-        self.assertIsNone(functions["U_ZOUTRO"])          # definida em OUTRO.prw, sem usePrw
-        self.assertIn("definida em OUTRO.prw", text)
-        self.assertIsNone(functions["TamSX3"])
+        self.assertNotIn("U_ZOUTRO", functions)  # definida em OUTRO.prw: carregada da pasta, como no RPO
+        self.assertNotIn("TamSX3", functions)  # simulada a partir de "campos"
+        self.assertIn({"nome": "C6_VALOR", "tipo": "N"}, tables["SC6"]["campos"])
         self.assertEqual(1, functions["Aviso"])
         self.assertEqual("Usuario Teste", functions["FwGetUserName"])  # sem duplicar o padrao
         for absent in ("U_ZAPOIO", "Deleted", "FieldPos", "MsgYesNo", "ConOut", "Confirma",
