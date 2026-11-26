@@ -517,9 +517,10 @@
 - **Decisao:** Valor objeto em `funcoes` vira `JsonObject`. A forma `{"retorno": x, "referencias": {"N": y}}` (somente essas chaves) grava `y` no argumento N, que precisa ter sido passado com `@`; caso contrario, erro explicito.
 - **Validacao:** testes de retorno JSON, referencia preenchida e referencia sem `@`.
 
-## ADR-067 — Gerador `--api1`
+## ADR-067 — Gerador `--api`
 
 - **Data:** 26/11/2026
 - **Contexto:** O Eliezer pediu uma opcao para gerar codigo de API, como o `--mvc1`.
-- **Decisao:** `--api1 [--table ALIAS]` gera uma API REST TLPP com CRUD da tabela (GET lista, GET/PUT/DELETE por codigo, POST) com respostas JSON e erros 400/404/409, um cliente `FWRest` e um mock com oito cenarios e uma resposta HTTP. Reaproveita AGENTS, `.gitignore` e a skill Monasteiro, que ganhou a secao de APIs. Mesmas regras do `--mvc1`: sem sobrescrever, sem opcoes de execucao, remocao do que foi criado em falha.
+- **Decisao:** `--api [--table ALIAS]` gera uma API REST TLPP com CRUD da tabela (GET lista, GET/PUT/DELETE por codigo, POST) com respostas JSON e erros 400/404/409, um cliente `FWRest` e um mock com oito cenarios e uma resposta HTTP. Reaproveita AGENTS, `.gitignore` e a skill Monasteiro, que ganhou a secao de APIs. Mesmas regras do `--mvc1`: sem sobrescrever, sem opcoes de execucao, remocao do que foi criado em falha.
+- **Nome:** a opcao nasceu como `--api1`; no mesmo dia o Eliezer pediu o nome `--api`, que ficou como o unico aceito.
 - **Validacao:** projeto gerado valida (11 funcoes), passa 8/8 cenarios com `--api-all`, o cliente devolve 1 registro e a persistencia encadeia inclusao e listagem.

@@ -16,7 +16,7 @@ O AdvPLab usa o LivrePL como base da linguagem e acrescenta simulacoes locais de
 - Valida identificadores, chamadas, dependencias `//usePrw`, metadados MVC e campos declarados.
 - Gera projetos MVC tipo 1 com fonte, mock, README, `.gitignore` e skill Monasteiro.
 - Testa APIs REST em TLPP (`@Get`, `@Post`, `@Put`, `@Patch`, `@Delete` com `oRest`) enviando requisicoes do mock, e clientes `FWRest` com respostas simuladas, sem rede.
-- Gera projetos de API REST (`--api1`) com rotas CRUD, cliente `FWRest`, cenarios de sucesso e erro e skill Monasteiro.
+- Gera projetos de API REST (`--api`) com rotas CRUD, cliente `FWRest`, cenarios de sucesso e erro e skill Monasteiro.
 - Mostra uma pre-visualizacao textual de browses e colunas calculadas.
 - Executa cenarios MVC locais e pode persistir registros em `state.json` quando solicitado.
 - Recompila fontes no RPO de forma opcional usando a sessao Protheus conectada no VS Code.
@@ -185,12 +185,12 @@ O `.gitignore` gerado ignora `state.json` e os artefatos binarios/metadados cria
 
 Se o fonte, `mock.jsonc`, `README.md`, `AGENTS.md`, `.gitignore` ou a skill `monasteiro` ja existir no destino, o comando recusa a geracao e preserva os arquivos. Use uma pasta vazia; nao combine `--mvc1` com `--init` ou opcoes de execucao.
 
-### Criar uma API REST (`--api1`)
+### Criar uma API REST (`--api`)
 
 Na pasta em que deseja criar os arquivos, execute:
 
 ```bash
-advplab --api1 --table ZA4
+advplab --api --table ZA4
 ```
 
 Gera `Fontes/ZA4API.tlpp` com cinco rotas TLPP sobre a tabela (`GET /api/za4`,

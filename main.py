@@ -14,7 +14,7 @@ from lexer import LexError
 from naming import NameCollisionError
 from parser import ParseError
 from state_store import StateError
-from scaffold import create_api1, create_mvc1
+from scaffold import create_api, create_mvc1
 
 
 INIT_FIXTURE = """{
@@ -64,10 +64,10 @@ def main(argv=None):
     action = parser.add_mutually_exclusive_group(required=True)
     action.add_argument("--mvc1", action="store_true",
                         help="gera projeto MVC tipo 1 com fonte, mock, skill e documentacao")
-    action.add_argument("--api1", action="store_true",
+    action.add_argument("--api", action="store_true",
                         help="gera projeto de API REST TLPP (CRUD) com cliente FWRest, mock, skill e documentacao")
     parser.add_argument("--table", metavar="ALIAS",
-                        help="tabela alvo de --mvc1 ou --api1 (padrao: ZA1)")
+                        help="tabela alvo de --mvc1 ou --api (padrao: ZA1)")
     parser.add_argument("-legendas", "--legendas", action="store_true",
                         help="adiciona legendas padrao ao projeto --mvc1")
     action.add_argument("--init", action="store_true",
@@ -125,8 +125,8 @@ def main(argv=None):
             raise FixtureError("--arg requer -run")
         if args.arg and args.args_json is not None:
             raise FixtureError("--arg e --args-json nao podem ser usados juntos")
-        if args.table is not None and not (args.mvc1 or args.api1):
-            raise FixtureError("--table requer --mvc1 ou --api1")
+        if args.table is not None and not (args.mvc1 or args.api):
+            raise FixtureError("--table requer --mvc1 ou --api")
         if args.mvc1:
             if (args.fixture or args.entry or args.mvc_case or args.api_case or args.api_all or args.persist or
                     args.args_json is not None or args.tds_config or args.tds_cli or
@@ -141,13 +141,13 @@ def main(argv=None):
             )
             print(f"Validar: advplab -validate {source_name}")
             print(f"Testar inclusao: advplab -run {source_name} --mvc-case incluir-registro")
-        elif args.api1:
+        elif args.api:
             if (args.fixture or args.entry or args.mvc_case or args.api_case or args.api_all
                     or args.persist or args.args_json is not None or args.tds_config
                     or args.tds_cli or args.include or args.compile_order or args.dry_run
                     or args.name_profile != 'modern'):
-                raise FixtureError("--api1 nao aceita opcoes de execucao ou compilacao")
-            source, client, fixture, readme = create_api1(
+                raise FixtureError("--api nao aceita opcoes de execucao ou compilacao")
+            source, client, fixture, readme = create_api(
                 args.table if args.table is not None else 'ZA1'
             )
             source_name = source.relative_to(Path.cwd()).as_posix()

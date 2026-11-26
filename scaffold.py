@@ -429,7 +429,7 @@ def create_mvc1(table='ZA1', legendas=False):
     return source_path, fixture_path, readme_path
 
 
-API1_SOURCE = '''#Include "tlpp-core.th"
+API_SOURCE = '''#Include "tlpp-core.th"
 #Include "tlpp-rest.th"
 #Include "totvs.ch"
 
@@ -625,7 +625,7 @@ Return .T.
 '''
 
 
-API1_CLIENT = '''#Include "TOTVS.CH"
+API_CLIENT = '''#Include "TOTVS.CH"
 
 /*/{Protheus.doc} @TABLE@CLI
 Consome GET /@ROUTE@ com FWRest e mostra quantos registros a API devolveu.
@@ -658,7 +658,7 @@ Return nTotal
 '''
 
 
-API1_README = """# API REST @TABLE@ - TLPP
+API_README = """# API REST @TABLE@ - TLPP
 
 Projeto gerado pelo AdvPLab: uma API REST em TLPP para a tabela `@TABLE@` e um
 cliente `FWRest` de exemplo.
@@ -757,7 +757,7 @@ agentes que trabalham neste repositorio a le-la antes de alterar o projeto.
 """
 
 
-def create_api1(table='ZA1'):
+def create_api(table='ZA1'):
     table = table.upper()
     if not re.fullmatch(r'[A-Z][A-Z0-9]{2}', table, flags=re.ASCII):
         raise FixtureError('--table deve ser um alias de tres caracteres, como ZA4')
@@ -868,10 +868,10 @@ def create_api1(table='ZA1'):
                 directory.mkdir()
                 created_directories.append(directory)
         for path, content in (
-            (source_path, fill(API1_SOURCE)),
-            (client_path, fill(API1_CLIENT)),
+            (source_path, fill(API_SOURCE)),
+            (client_path, fill(API_CLIENT)),
             (fixture_path, fixture_text),
-            (readme_path, fill(API1_README)),
+            (readme_path, fill(API_README)),
             (agents_path, MONASTEIRO_AGENTS),
             (gitignore_path, MVC1_GITIGNORE),
             (skill_path, MONASTEIRO_SKILL),

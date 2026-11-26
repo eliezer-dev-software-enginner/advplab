@@ -254,7 +254,7 @@ class MockAndRuntimeTests(unittest.TestCase):
             quiet(run_source, source, fixture=Fixture.from_dict({"funcoes": [{"Aviso": 3}]}), entry="A")
 
 
-class Api1ScaffoldTests(unittest.TestCase):
+class ApiScaffoldTests(unittest.TestCase):
     def setUp(self):
         directory = tempfile.TemporaryDirectory()
         self.addCleanup(directory.cleanup)
@@ -268,7 +268,7 @@ class Api1ScaffoldTests(unittest.TestCase):
         return code, output.getvalue()
 
     def test_generated_project_validates_and_passes_all_cases(self):
-        code, output = self.invoke('--api1', '--table', 'za4')
+        code, output = self.invoke('--api', '--table', 'za4')
         self.assertEqual(0, code)
         self.assertIn('advplab -run Fontes/ZA4API.tlpp --api-all', output)
         source = Path('Fontes/ZA4API.tlpp')
@@ -288,7 +288,7 @@ class Api1ScaffoldTests(unittest.TestCase):
         self.assertEqual(1, result)
 
     def test_persisted_insert_is_seen_by_next_case(self):
-        self.invoke('--api1')
+        self.invoke('--api')
         source = Path('Fontes/ZA1API.tlpp')
         quiet(execute_file, source, api_case='incluir', persist=True)
         with self.assertRaises(FixtureError):
@@ -296,7 +296,7 @@ class Api1ScaffoldTests(unittest.TestCase):
         self.assertIn('000002', Path('state.json').read_text())
 
     def test_failed_case_makes_api_all_return_error(self):
-        self.invoke('--api1')
+        self.invoke('--api')
         data = Fixture.read_data(Path('mock.jsonc'))
         data['cenariosApi'][0]['esperado']['status'] = 418
         Path('mock.jsonc').write_text(json.dumps(data))
@@ -306,14 +306,14 @@ class Api1ScaffoldTests(unittest.TestCase):
 
     def test_does_not_overwrite_and_rejects_invalid_options(self):
         Path('README.md').write_text('meu')
-        self.assertEqual(1, self.invoke('--api1')[0])
+        self.assertEqual(1, self.invoke('--api')[0])
         self.assertEqual('meu', Path('README.md').read_text())
         self.assertFalse(Path('Fontes').exists())
-        self.assertEqual(1, self.invoke('--api1', '--table', 'X')[0])
-        self.assertEqual(1, self.invoke('--api1', '--persist')[0])
+        self.assertEqual(1, self.invoke('--api', '--table', 'X')[0])
+        self.assertEqual(1, self.invoke('--api', '--persist')[0])
 
     def test_api_options_require_run(self):
-        self.invoke('--api1')
+        self.invoke('--api')
         self.assertEqual(1, self.invoke('-validate', 'Fontes/ZA1API.tlpp', '--api-case', 'listar')[0])
         self.assertEqual(1, self.invoke('-run', 'Fontes/ZA1API.tlpp', '--api-case', 'x', '--api-all')[0])
         code, output = self.invoke('-run', 'Fontes/ZA1API.tlpp', '--api-case', 'inexistente')

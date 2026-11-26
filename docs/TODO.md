@@ -19,7 +19,7 @@
 - [ ] Avaliar `GetNewPar(cParam, uPadrao)`, da mesma família de `SuperGetMV`, quando
   aparecer num caso real.
 - [x] APIs REST TLPP (`--api-case`, `--api-all`, `cenariosApi`), cliente `FWRest`
-  (`respostasHttp`), mocks com JSON e referencias e gerador `--api1` (26/11/2026, ADR-064 a 067).
+  (`respostasHttp`), mocks com JSON e referencias e gerador `--api` (26/11/2026, ADR-064 a 067).
 - [ ] REST ADVPL classico (`WSRESTFUL`/`WSMETHOD` com `::SetResponse`, `::GetContent`) e
   `HttpGet`/`HttpPost`/`HttpQuote`, quando aparecerem num caso real.
 - [ ] SQL embutido (`BeginSql ... EndSql` com `%xfilial%`, `%table%`, `%notDel%`) e

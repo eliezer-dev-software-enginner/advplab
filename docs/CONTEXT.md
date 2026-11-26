@@ -82,8 +82,8 @@ IDs literais de `GetValue('SUBMODELO', 'CAMPO')` tambem sao comparados aos IDs d
 | `fixture_runtime.py` | Carrega/valida fixtures, integra o LivrePL e registra builtins simulados |
 | `semantic.py` | Valida identificadores e chamadas contra simbolos e funcoes conhecidas |
 | `executor.py` | Descobre entrada/fixture, valida e executa pelo interpretador |
-| `main.py` | CLI `advplab --init`, `--mvc1`, `--api1`, `-run` (com `--mvc-case`, `--api-case`, `--api-all`) e `-validate` |
-| `scaffold.py` | Gera projetos MVC1 e API1, README, AGENTS, `.gitignore` e a skill `monasteiro` |
+| `main.py` | CLI `advplab --init`, `--mvc1`, `--api`, `-run` (com `--mvc-case`, `--api-case`, `--api-all`) e `-validate` |
+| `scaffold.py` | Gera projetos MVC1 e de API, README, AGENTS, `.gitignore` e a skill `monasteiro` |
 | `rest_runtime.py` | Rotas REST TLPP (anotacoes + `oRest`), `cenariosApi`, cliente `FWRest` e `respostasHttp` |
 | `pyproject.toml` | Empacotamento e comando instalavel |
 | `examples/getmv.prw` | Exemplo de codigo AdvPL real usando `GetMV` |
@@ -287,7 +287,7 @@ Sem --tds-config, -compile le ~/.totvsls/servers.json e usa tds_session.py para 
 
 No Linux, a instalacao publica usa pipx em modo editavel para isolar LivrePL e AdvPLab do Python gerenciado pelo sistema. `python -m pip install -e .` fica restrito a uma venv ativa. O README proibe `--break-system-packages` e documenta atualizacao com `pipx install --force --editable .`.
 
-## APIs REST e gerador API1 (26/11/2026)
+## APIs REST e gerador `--api` (26/11/2026)
 
 Pedido do Eliezer: testar codigo de API (o projeto GAP013 usa REST TLPP no servidor e `FWRest`
 no cliente) e gerar codigo de API como o `--mvc1`.
@@ -305,7 +305,7 @@ no cliente) e gerar codigo de API como o `--mvc1`.
   propaga) e so troca `If(` por `IIf(` quando o `If` nao inicia a linha.
 - Tambem entraram `Processa`/`ProcRegua`/`IncProc`, `FWGetArea`/`FWRestArea`, `FWUUIDV4`,
   `Aviso`, e `xFilial` passou a cair no `cFilAnt` do `ambiente` antes do padrao `"01"`.
-- `--api1 [--table ZA4]` gera `Fontes/<T>API.tlpp` (GET lista, GET/PUT/DELETE por codigo,
+- `--api [--table ZA4]` gera `Fontes/<T>API.tlpp` (GET lista, GET/PUT/DELETE por codigo,
   POST), `Fontes/<T>CLI.prw` (cliente `FWRest`), mock com oito cenarios e uma resposta
   HTTP, README, AGENTS, `.gitignore` e a skill Monasteiro (agora com secao de APIs).
 
