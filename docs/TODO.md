@@ -7,6 +7,14 @@
 
 ## Foco atual
 
+- [ ] Integração com o agente do DGB Knowledge Hub (modelo de 26/11/2026, no repositório
+  `dgb-knowledge-ai`, arquivo `docs/advplab.md`): um runner em sandbox executa `-validate`/`-run`
+  com fontes e mock gerados pelo agente, e o agente pode estender o AdvPLab na hora
+  (commit na branch `agente` do runner, com teste obrigatório e suíte completa). Pendências
+  deste repositório: trazer de volta as extensões da branch `agente` (format-patch),
+  revisar e documentar; avaliar uma saída estruturada (`--json`) para o agente ler os
+  diagnósticos sem depender do texto.
+
 - [x] Comentar `cenariosMvc` nos JSONC de `--init` e `--mvc1`, listando `"incluir"` como unica operacao atualmente suportada (17/11/2026).
 
 - [x] Remover fases e historico de implementacao da abertura do README, apresentando apenas recursos publicos atuais (17/11/2026).
