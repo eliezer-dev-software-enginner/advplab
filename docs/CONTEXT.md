@@ -303,7 +303,8 @@ no cliente) e gerar codigo de API como o `--mvc1`.
   falta resposta. `IsBlind()` e `.T.` durante cenarios de API.
 - O adaptador de linhas deixou de apagar o `@` de passagem por referencia (o LivrePL ja
   propaga) e so troca `If(` por `IIf(` quando o `If` nao inicia a linha.
-- Tambem entraram `Processa`/`ProcRegua`/`IncProc`, `FWGetArea`/`FWRestArea`, `FWUUIDV4`,
+- Tambem entraram `Processa`/`ProcRegua`/`IncProc`, `FWGetArea`/`FWRestArea` (tambem dentro
+  de alias, como `SC5->(FWGetArea())`), `FWUUIDV4`,
   `Aviso`, e `xFilial` passou a cair no `cFilAnt` do `ambiente` antes do padrao `"01"`.
 - `--api [--table ZA4]` gera `Fontes/<T>API.tlpp` (GET lista, GET/PUT/DELETE por codigo,
   POST), `Fontes/<T>CLI.prw` (cliente `FWRest`), mock com oito cenarios e uma resposta
@@ -313,5 +314,8 @@ Validado com os fontes reais do GAP013 (fora deste repositorio, so em diretorio 
 `UGAP013W.tlpp` passa nos quatro cenarios (sem tenant 400, JSON invalido 400, validacao 200,
 gravacao 201 com `U_UGAP013C`/`U_UGAP013P` simulados, o segundo preenchendo `@oPedido`), e
 `U_G13TExec(1)` do `PE_MA410MNU.prw` faz o POST pelo `FWRest`, confere cabecalho e corpo
-enviados e mostra a mensagem final. `UGAP013C.prw` e `UGAP013P.tlpp` continuam fora: usam
+enviados e mostra a mensagem final. Os pontos de entrada `PE_M410PVNF.prw` e
+`PE_M460MARK.prw` rodam com `U_UGAP013F` simulado, `PARAMIXB` no `ambiente` e registros de
+`SC5`/`SC9`: devolvem `.F.` com o bloqueio fiscal e `.T.` com a aprovacao.
+`UGAP013F.prw` depende de `TCGenQry`. `UGAP013C.prw` e `UGAP013P.tlpp` continuam fora: usam
 `BeginSql` e `MSExecAuto`.

@@ -24,8 +24,12 @@
   `HttpGet`/`HttpPost`/`HttpQuote`, quando aparecerem num caso real.
 - [ ] SQL embutido (`BeginSql ... EndSql` com `%xfilial%`, `%table%`, `%notDel%`) e
   `MSExecAuto`: bloqueiam `UGAP013C.prw` e `UGAP013P.tlpp` do GAP013.
-- [ ] Runner do DGB Knowledge Hub (`dgb-knowledge-ai/runner`): aceitar `cenario_api` em
-  `/executar` e incluir as secoes de API no guia de `/modelo-mock`.
+- [x] Runner do DGB Knowledge Hub (`dgb-knowledge-ai/runner`): `cenario_api` em
+  `/executar` e secoes de API no guia de `/modelo-mock` (26/11/2026).
+- [x] `ALIAS->(FWGetArea())` e `ALIAS->(FWRestArea(a))`, usados pelos pontos de entrada
+  `M410PVNF` e `M460MARK` do GAP013 (26/11/2026).
+- [ ] `TCGenQry` (`DbUseArea(..., TCGenQry(,,cQuery), ...)`): bloqueia `UGAP013F.prw` do GAP013.
+- [ ] `Alias()` sem argumento, para devolver o alias corrente.
 
 - [x] Comentar `cenariosMvc` nos JSONC de `--init` e `--mvc1`, listando `"incluir"` como unica operacao atualmente suportada (17/11/2026).
 

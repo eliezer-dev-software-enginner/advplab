@@ -1906,7 +1906,8 @@ class FixtureInterpreter(Interpreter):
             if method in {"DBGOTO", "DBGOTOP", "DBGOBOTTOM", "DBGOBOTTON",
                           "DBSEEK", "MSSEEK", "DBSKIP", "DBSETORDER", "DBSETFILTER",
                           "DBDELETE", "DBRLOCK", "DBRLOCKLIST", "DBUNLOCK",
-                          "DBCOMMIT", "DBORDERNICKNAME", "DBCLOSEAREA", "EOF"}:
+                          "DBCOMMIT", "DBORDERNICKNAME", "DBCLOSEAREA", "EOF",
+                          "RESTAREA", "FWRESTAREA"}:
                 previous = self._current_alias
                 self._current_alias = str(args[0]).upper()
                 try:
@@ -1935,8 +1936,8 @@ class FixtureInterpreter(Interpreter):
                     [field["nome"], field["tipo"], field.get("tamanho", 0), 0]
                     for field in fields
                 ]
-            if method == "GETAREA":
-                require_count("GetArea", method_args, 0)
+            if method in {"GETAREA", "FWGETAREA"}:
+                require_count(args[1], method_args, 0)
                 return [str(args[0]).upper(), alias.position]
             if method == "DBSETORDER":
                 require_count("DbSetOrder", method_args, 1)

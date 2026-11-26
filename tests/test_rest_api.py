@@ -246,6 +246,24 @@ class MockAndRuntimeTests(unittest.TestCase):
         self.assertEqual(["010001", True, 36, False], result)
         self.assertIn("[PROGRESSO] Titulo: Mensagem", output)
 
+    def test_fwgetarea_inside_alias_expression(self):
+        source = (
+            'User Function A()\n    Local aArea := FWGetArea()\n    Local aAreaC5 := Nil\n'
+            '    Local cAntes := ""\n    Local cDepois := ""\n'
+            '    DbSelectArea("SC9")\n'
+            '    aAreaC5 := SC5->(FWGetArea())\n'
+            '    SC5->(DbSkip())\n    cAntes := SC5->C5_NUM\n'
+            '    SC5->(FWRestArea(aAreaC5))\n    cDepois := SC5->C5_NUM\n'
+            '    FWRestArea(aArea)\n'
+            'Return {aAreaC5[1], cAntes, cDepois}\n'
+        )
+        fixture = Fixture.from_dict({"tabelas": [
+            {"SC5": {"registros": [{"C5_NUM": "000001"}, {"C5_NUM": "000002"}]}},
+            {"SC9": {"registros": [{"C9_PEDIDO": "000001"}]}},
+        ]})
+        self.assertEqual(["SC5", "000002", "000001"],
+                         quiet(run_source, source, fixture=fixture, entry="A")[0])
+
     def test_aviso_uses_configured_button(self):
         source = 'User Function A()\nReturn Aviso("T", "Escolha", {"Um", "Dois"}, 1, "")\n'
         fixture = Fixture.from_dict({"funcoes": [{"Aviso": 2}]})

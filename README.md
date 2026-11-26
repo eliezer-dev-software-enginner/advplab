@@ -708,7 +708,7 @@ Estes recursos passam pelo parser e pelo interpretador, portanto sua lógica é 
 - `JsonObject` nativo do LivrePL (`FromJson`, `ToJson`, `GetNames`, `HasProperty`, `DelName`, `GetJsonText`, `GetJsonValue`), com `ValType` igual a `"J"`;
 - rotas REST TLPP anotadas (`@Get`, `@Post`, `@Put`, `@Patch`, `@Delete`) com `oRest`, executadas por `--api-case`/`--api-all`;
 - cliente `FWRest` (`New`, `SetPath`, `SetPostParams`, `SetGetParams`, `SetChkStatus`, `SetLegacySuccess`, `Get`, `Post`, `Put`, `Delete`, `GetResult`, `GetLastError`, `GetHTTPCode`) com respostas de `respostasHttp`;
-- `Processa`, `ProcRegua` e `IncProc` (o bloco é executado e o progresso vira saída `[PROGRESSO]`), `FWGetArea`/`FWRestArea`, `FWUUIDV4`, `IsBlind` (`.T.` durante cenários de API) e `Aviso` com o botão configurado em `funcoes` ou `especificidadesPrw`;
+- `Processa`, `ProcRegua` e `IncProc` (o bloco é executado e o progresso vira saída `[PROGRESSO]`), `FWGetArea`/`FWRestArea` (também em alias, como `SC5->(FWGetArea())`), `FWUUIDV4`, `IsBlind` (`.T.` durante cenários de API) e `Aviso` com o botão configurado em `funcoes` ou `especificidadesPrw`;
 - chamadas de função, funções estáticas, acesso a arrays e retorno de valores;
 - classes, métodos e code blocks dentro do subconjunto implementado pelo LivrePL;
 - builtins básicos do LivrePL, como `Len`, `AllTrim`, `Upper`, `Lower`, `AAdd`, `Empty`, `ValType` e `cValToChar`;
