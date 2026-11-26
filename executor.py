@@ -201,6 +201,8 @@ def execute_file(source_path, fixture_path=None, entry=None, args=None,
 def execute_api_cases(source_path, fixture_path=None, name_profile="modern"):
     """Roda todos os cenarios de cenariosApi, cada um com o mock original."""
     source_path = Path(source_path).resolve()
+    if not source_path.is_file():
+        raise FixtureError(f"Fonte PRW nao encontrado: '{source_path}'")
     resolved_fixture = Path(fixture_path).resolve() if fixture_path else discover_fixture(source_path)
     names = list(Fixture.from_file(resolved_fixture).cenarios_api)
     if not names:

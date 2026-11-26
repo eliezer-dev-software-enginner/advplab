@@ -200,6 +200,21 @@ class FWRestClientTests(unittest.TestCase):
             run_client(wrong)
 
 
+class ApiAllMissingSourceTests(unittest.TestCase):
+    def test_reports_missing_source_before_fixture(self):
+        with tempfile.TemporaryDirectory() as directory:
+            previous = Path.cwd()
+            os.chdir(directory)
+            try:
+                output = io.StringIO()
+                with contextlib.redirect_stdout(output), contextlib.redirect_stderr(output):
+                    self.assertEqual(1, main(["-run", "NAOEXISTE.tlpp", "--api-all"]))
+            finally:
+                os.chdir(previous)
+        self.assertIn("Fonte PRW nao encontrado", output.getvalue())
+        self.assertNotIn("Fixture nao encontrado", output.getvalue())
+
+
 class MockAndRuntimeTests(unittest.TestCase):
     def test_function_mock_returns_json_and_fills_references(self):
         source = (
