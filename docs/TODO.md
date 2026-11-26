@@ -14,6 +14,9 @@
   `agente/<data>-<motivo>` e abre PR para a `main`. Pendências deste repositório: revisar
   esses PRs (código e documentação em `docs/`); avaliar uma saída estruturada (`--json`)
   para o agente ler os diagnósticos sem depender do texto.
+- [ ] Lacunas achadas no primeiro teste real do agente (26/11/2026): `SuperGetMV` não é
+  simulado (o agente usou retorno fixo em `funcoes`) e o comando `Default` não é aceito
+  (o agente trocou por `If ValType(...)`). `Default` é sintaxe: avaliar se pertence ao LivrePL.
 
 - [x] Comentar `cenariosMvc` nos JSONC de `--init` e `--mvc1`, listando `"incluir"` como unica operacao atualmente suportada (17/11/2026).
 
