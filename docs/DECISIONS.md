@@ -557,3 +557,20 @@
 - **Data:** 26/11/2026
 - **Contexto:** No Protheus todos os fontes estao no RPO; o GAP013 chama `U_UGAP013C`, `U_UGAP013P` e `U_UGAP013F` de outros arquivos sem `//usePrw`, e `usePrw` nao aceita `.tlpp`.
 - **Decisao:** `-run` e `-validate` procuram as `U_` ausentes nos fontes da pasta do projeto (a do mock, com subpastas, ate 500 fontes) e carregam os arquivos que as definem, informando em `[PROJETO]`. Uma `U_` em `funcoes` prevalece sobre o fonte; `Static Function` continua restrita ao arquivo. O `--init` deixou de listar essas `U_` em `funcoes`.
+
+## ADR-073 — `ALIAS->(expr)` avaliado inteiro no alias
+
+- **Data:** 26/11/2026
+- **Contexto:** `UFATE007` usa `(cAlias)->(FieldGet(FieldPos(aMapa[n][1])))`. O adaptador so aceitava um metodo sem argumentos no alias dinamico, e no alias fixo avaliava os argumentos na area corrente.
+- **Decisao:** `ALIAS->(expr)` e `(cAlias)->(expr)` viram `TestLabInAlias(alias, {|| expr})`: o bloco roda com o alias selecionado e a area anterior volta (salvo quando a propria expressao fecha o alias corrente). O recorte usa parenteses balanceados, nao expressao regular. Funcoes de area que so existiam nesse caminho viraram builtins sobre a area corrente.
+
+## ADR-074 — `R_E_C_N_O_` estavel e chave de indice com tamanho
+
+- **Data:** 26/11/2026
+- **Decisao:** o numero do registro fica num mapa do alias (fora do registro, para nao aparecer nos dados nem no `state.json`), refeito na copia do snapshot de transacao. `RecNo`/`DbGoTo` e as travas de `RecLock` usam esse numero, que nao muda com `DbSetOrder`. `DbSeek` e a ordenacao montam a chave como o banco (caractere completado ate `tamanho`): `UFATE07C` busca com `PadR` e nao encontrava nada com os valores curtos do mock.
+
+## ADR-075 — Transacao como bloco da linguagem
+
+- **Data:** 26/11/2026
+- **Contexto:** `UFATE007` faz `DisarmTransaction()` + `Break` dentro de `Begin Transaction`. O advplab trocava cada linha por uma chamada solta; o `Break` subia como erro.
+- **Decisao:** o LivrePL reconhece `BEGIN TRANSACTION ... END TRANSACTION` como bloco (o comando do Protheus abre um `BEGIN SEQUENCE`): `Break` vai para depois do fim, e ganchos `begin_transaction`/`end_transaction`/`abort_transaction` ficam vazios na linguagem. O advplab os implementa: transacoes aninhadas, snapshot na mais externa, desfazimento por `DisarmTransaction` ou por erro, `InTransact` e `FwInTTSBreak`.

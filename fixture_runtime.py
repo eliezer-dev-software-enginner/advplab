@@ -562,7 +562,9 @@ STANDARD_INDEXES = {
     "SC9": {1: ["C9_FILIAL", "C9_PEDIDO", "C9_ITEM", "C9_SEQUEN", "C9_PRODUTO"]},
     "SE4": {1: ["E4_FILIAL", "E4_CODIGO"]},
     "SF4": {1: ["F4_FILIAL", "F4_CODIGO"]},
-    "SF2": {1: ["F2_FILIAL", "F2_DOC", "F2_SERIE", "F2_CLIENTE", "F2_LOJA"]},
+    "SF2": {1: ["F2_FILIAL", "F2_DOC", "F2_SERIE", "F2_CLIENTE", "F2_LOJA", "F2_FORMUL", "F2_TIPO"]},
+    "SD2": {1: ["D2_FILIAL", "D2_COD", "D2_LOCAL", "D2_NUMSEQ"],
+            3: ["D2_FILIAL", "D2_DOC", "D2_SERIE", "D2_CLIENTE", "D2_LOJA", "D2_COD", "D2_ITEM"]},
 }
 
 
@@ -625,6 +627,10 @@ class _AliasRuntime:
             self.hydrate_record(record)
             for record in records
         ]
+        # R_E_C_N_O_ fica fora do registro (coluna de controle do banco, nao dado de
+        # negocio): id(registro) -> (registro, numero).
+        self._recnos = {id(record): (record, number) for number, record in enumerate(self.records, 1)}
+        self.filter_text = ""
         self.indices = {
             int(order): tuple(str(field).upper() for field in fields)
             for order, fields in (indices or {}).items()
@@ -647,17 +653,68 @@ class _AliasRuntime:
                 raise FixtureError(f"Campo data '{field}' exige AAAA-MM-DD ou vazio") from exc
         return result
 
+    def index_key(self, record, fields):
+        """Chave do indice como no banco: caractere completado ate o tamanho do campo,
+        data AAAAMMDD e numero alinhado a direita no tamanho do campo."""
+        parts = []
+        for field in fields:
+            value = record.get(field, "")
+            spec = self.declared.get(field, {})
+            size = int(spec.get("tamanho", 0) or 0)
+            if isinstance(value, AdvPLDate):
+                parts.append(value.value.strftime("%Y%m%d") if value.ordinal else " " * 8)
+            elif isinstance(value, bool):
+                parts.append("T" if value else "F")
+            elif isinstance(value, (int, float)):
+                text = str(int(value)) if float(value).is_integer() else str(value)
+                parts.append(text.rjust(size) if size else text)
+            else:
+                text = "" if value is None else str(value)
+                parts.append(text.ljust(size) if size else text)
+        return "".join(parts)
+
+    def record_recno(self, record):
+        """R_E_C_N_O_ do registro, atribuido na chegada (como no banco)."""
+        entry = self._recnos.get(id(record))
+        if entry is None or entry[0] is not record:
+            number = max((n for _, n in self._recnos.values()), default=0) + 1
+            entry = self._recnos[id(record)] = (record, number)
+        return entry[1]
+
+    def __deepcopy__(self, memo):
+        clone = self.__class__.__new__(self.__class__)
+        memo[id(self)] = clone
+        for key, value in self.__dict__.items():
+            if key != "_recnos":
+                clone.__dict__[key] = copy.deepcopy(value, memo)
+        clone._recnos = {}
+        for record, number in self._recnos.values():
+            copied = memo.get(id(record))
+            if copied is not None:
+                clone._recnos[id(copied)] = (copied, number)
+        return clone
+
+    def recno(self):
+        if self.eof():
+            return len(self.records) + 1
+        return self.record_recno(self.records[self.position])
+
     def set_order(self, order):
         number = int(order)
+        if number == 0:
+            current = self.records[self.position] if not self.eof() else None
+            self.order = 0
+            self.records.sort(key=self.record_recno)
+            if current is not None:
+                self.position = next(i for i, r in enumerate(self.records) if r is current)
+            return
         if self.indices and number != 0 and number not in self.indices:
             raise AdvPLRuntimeError(f"Indice {number} nao definido no fixture")
         current = self.records[self.position] if not self.eof() else None
         self.order = number
         if number in self.indices:
             fields = self.indices[number]
-            self.records.sort(
-                key=lambda record: "".join(str(record.get(field, "")) for field in fields)
-            )
+            self.records.sort(key=lambda record: self.index_key(record, fields))
             if current is not None:
                 self.position = next(
                     index for index, record in enumerate(self.records) if record is current
@@ -678,14 +735,15 @@ class _AliasRuntime:
     def go_to(self, recno):
         if isinstance(recno, bool) or not isinstance(recno, int) or recno < 1:
             raise AdvPLRuntimeError("DbGoTo espera numero de registro positivo")
-        self.position = min(recno - 1, len(self.records))
+        self.position = next((index for index, record in enumerate(self.records)
+                              if self.record_recno(record) == recno), len(self.records))
 
     def seek(self, key):
         sought = str(key)
         fields = self.indices.get(self.order)
         for position, record in enumerate(self.records):
             record_key = (
-                "".join(str(record.get(field, "")) for field in fields)
+                self.index_key(record, fields)
                 if fields is not None
                 else "".join(
                     str(value) for field, value in record.items()
@@ -793,6 +851,8 @@ class FixtureInterpreter(Interpreter):
         self._current_alias = next(iter(self._aliases), None)
         self._locked_alias = None
         self._auto_log = []
+        self._transaction_depth = 0
+        self._transaction_broken = False
         self._fun_name = None
         self._named_locks = set()
         self._record_locks = {}
@@ -862,7 +922,7 @@ class FixtureInterpreter(Interpreter):
     def assign_existing(self, name, value):
         if self._field_alias(name):
             alias = self._get_alias(self._current_alias)
-            if alias.position + 1 not in self._record_locks.get(self._current_alias, set()):
+            if alias.recno() not in self._record_locks.get(self._current_alias, set()):
                 raise AdvPLRuntimeError(
                     f"Campo '{name}' requer RecLock no alias '{self._current_alias}'"
                 )
@@ -879,7 +939,7 @@ class FixtureInterpreter(Interpreter):
             alias_name = str(self.eval(target.args[0])).upper()
             field_name = str(self.eval(target.args[1])).upper()
             alias = self._get_alias(alias_name)
-            if alias.eof() or alias.position + 1 not in self._record_locks.get(alias_name, set()):
+            if alias.eof() or alias.recno() not in self._record_locks.get(alias_name, set()):
                 raise AdvPLRuntimeError(f"Campo '{field_name}' requer RecLock em '{alias_name}'")
             alias.records[alias.position][field_name] = value
             return
@@ -1192,6 +1252,26 @@ class FixtureInterpreter(Interpreter):
             raise AdvPLRuntimeError(f"Ambiente {name} deve ser numerico")
         return result
 
+    # Transacoes (BEGIN/END TRANSACTION do LivrePL): aninhadas como no Protheus; o
+    # snapshot das tabelas e tirado na mais externa e restaurado por DisarmTransaction
+    # ou por um erro que atravessa o bloco.
+    def begin_transaction(self):
+        self._transaction_depth += 1
+        if self._transaction_depth == 1:
+            self._transaction_snapshot = copy.deepcopy(self._aliases)
+            self._transaction_broken = False
+
+    def end_transaction(self):
+        self._transaction_depth = max(0, self._transaction_depth - 1)
+        if self._transaction_depth == 0:
+            self._transaction_snapshot = None
+            self._transaction_broken = False
+
+    def abort_transaction(self):
+        if self._transaction_depth == 1 and self._transaction_snapshot is not None:
+            self._aliases = self._transaction_snapshot
+        self.end_transaction()
+
     def _alias_fields(self, name):
         """Estrutura do alias: os 'campos' da tabela no mock ou, num alias de consulta,
         as colunas do resultado."""
@@ -1227,7 +1307,8 @@ class FixtureInterpreter(Interpreter):
         for name, table in self.fixture.tabelas.items():
             runtime = self._aliases.get(name)
             fields = table.get("campos", []) if isinstance(table, dict) else []
-            tables[name] = (fields, runtime.records if runtime else [])
+            tables[name] = (fields, [dict(record, R_E_C_N_O_=runtime.record_recno(record))
+                                     for record in runtime.records] if runtime else [])
         records = execute(sql, list(params or []), tables)
         for column in columns or []:
             field, kind = str(column[0]).upper(), str(column[1]).upper()
@@ -1428,6 +1509,56 @@ class FixtureInterpreter(Interpreter):
             default = args[2] if len(args) >= 3 else _MISSING
             return self.fixture.get_parameter(args[0], default=default, function="SuperGetMV")
 
+        def b_getnewpar(args):
+            # GetNewPar(cParametro, xPadrao): como SuperGetMV sem lHelp e filial.
+            if not 1 <= len(args) <= 3 or not isinstance(args[0], str):
+                raise AdvPLRuntimeError("GetNewPar espera o nome do parametro e o valor padrao")
+            default = args[1] if len(args) >= 2 else _MISSING
+            return self.fixture.get_parameter(args[0], default=default, function="GetNewPar")
+
+        def b_fwisincallstack(args):
+            # Pilha real do interpretador mais "PILHACHAMADAS" do ambiente, para simular
+            # a rotina do Protheus que chamou o fonte (ex.: MATA460).
+            require_count("FWIsInCallStack", args, 1)
+            wanted = str(args[0]).strip().upper()
+            wanted = wanted[2:] if wanted.startswith("U_") else wanted
+            names = []
+            for frame in self.call_stack:
+                name = frame.func_name[1] if isinstance(frame.func_name, tuple) else frame.func_name
+                names.append(str(name).upper())
+            extra = self.fixture.get_environment("PILHACHAMADAS", default=[])
+            if not isinstance(extra, list):
+                raise AdvPLRuntimeError("Ambiente PILHACHAMADAS deve ser uma lista de nomes")
+            names += [str(name).upper() for name in extra]
+            return any((n[2:] if n.startswith("U_") else n) == wanted for n in names)
+
+        _SX3_KEYS = {"X3_TIPO": "tipo", "X3_TAMANHO": "tamanho", "X3_DECIMAL": "decimais",
+                     "X3_TITULO": "titulo", "X3_DESCRIC": "descricao", "X3_CBOX": "cbox",
+                     "X3_PICTURE": "picture", "X3_OBRIGAT": "obrigatorio", "X3_F3": "f3",
+                     "X3_VALID": "valid", "X3_RELACAO": "relacao", "X3_CONTEXT": "contexto"}
+        _SX3_DEFAULTS = {"tipo": "C", "tamanho": 0, "decimais": 0, "obrigatorio": False, "contexto": "R"}
+
+        def b_getsx3cache(args):
+            # GetSX3Cache(cCampo, cAtributo): le o atributo dos 'campos' do mock (tipo,
+            # tamanho, decimais, titulo, cbox, picture, obrigatorio...). Campo inexistente: Nil.
+            require_count("GetSX3Cache", args, 2)
+            spec = self._field_spec(args[0])
+            if spec is None:
+                return None
+            attribute = str(args[1]).strip().upper()
+            key = _SX3_KEYS.get(attribute, attribute[3:].lower() if attribute.startswith("X3_") else attribute.lower())
+            if key == "nome":
+                return str(spec.get("nome", "")).upper()
+            value = spec.get(key, _SX3_DEFAULTS.get(key, ""))
+            if key == "tipo":
+                return str(value).upper()
+            return value
+
+        def b_x3obrigat(args):
+            require_count("X3Obrigat", args, 1)
+            spec = self._field_spec(args[0])
+            return bool(spec.get("obrigatorio", False)) if spec is not None else False
+
         def b_chkfile(args):
             require_count("ChkFile", args, 1)
             return str(args[0]).upper() in self._aliases
@@ -1568,7 +1699,7 @@ class FixtureInterpreter(Interpreter):
             fields = alias.indices.get(alias.order)
             soft_position = None
             for index, record in enumerate(alias.records):
-                key = ("".join(str(record.get(field, "")) for field in fields)
+                key = (alias.index_key(record, fields)
                        if fields else "".join(str(value) for field, value in record.items()
                                               if field != "D_E_L_E_T_"))
                 alias.position = index
@@ -1612,8 +1743,11 @@ class FixtureInterpreter(Interpreter):
             return None
 
         def b_reclock(args):
-            if len(args) != 2 or not isinstance(args[1], bool):
+            # RecLock(cAlias, lInclui, lSoft, lMulti, lHelp): os tres ultimos so mudam a
+            # espera/mensagem de bloqueio, que aqui e local ao processo.
+            if not 2 <= len(args) <= 5 or not isinstance(args[1], bool):
                 raise AdvPLRuntimeError("RecLock espera alias e indicador de inclusao")
+            args = args[:2]
             name = str(args[0]).upper()
             alias = self._get_alias(name)
             self._current_alias = name
@@ -1623,12 +1757,14 @@ class FixtureInterpreter(Interpreter):
             if not permitted:
                 return False
             if args[1]:
-                alias.records.append({})
+                record = {}
+                alias.records.append(record)
+                alias.record_recno(record)
                 alias.position = len(alias.records) - 1
             elif alias.eof():
                 return False
             self._locked_alias = name
-            self._record_locks.setdefault(name, set()).add(alias.position + 1)
+            self._record_locks.setdefault(name, set()).add(alias.recno())
             return True
 
         def b_getsxenum(args):
@@ -1723,7 +1859,7 @@ class FixtureInterpreter(Interpreter):
             alias = self._get_alias(self._current_alias)
             if alias.eof():
                 raise AdvPLRuntimeError("DbDelete sem registro corrente")
-            if alias.position + 1 not in self._record_locks.get(self._current_alias, set()):
+            if alias.recno() not in self._record_locks.get(self._current_alias, set()):
                 raise AdvPLRuntimeError("DbDelete requer bloqueio do registro corrente")
             alias.records[alias.position]["D_E_L_E_T_"] = "*"
             return None
@@ -1770,7 +1906,9 @@ class FixtureInterpreter(Interpreter):
                 raise AdvPLRuntimeError("DbSetFilter espera bloco e expressao textual opcional")
             if len(args) == 2 and not isinstance(args[1], str):
                 raise AdvPLRuntimeError("DbSetFilter: expressao deve ser texto")
-            self._get_alias(self._current_alias).filter_block = args[0] if args else None
+            alias = self._get_alias(self._current_alias)
+            alias.filter_block = args[0] if args else None
+            alias.filter_text = args[1] if len(args) == 2 and args[0] is not None else ""
             return None
 
         def b_dbordernickname(args):
@@ -2142,8 +2280,95 @@ class FixtureInterpreter(Interpreter):
             return choice
 
         def b_indexkey(args):
-            require_count("IndexKey", args, 1)
-            return f"INDEX_{args[0]}"
+            if len(args) > 1:
+                raise AdvPLRuntimeError("IndexKey espera no maximo a ordem")
+            alias = self._get_alias(self._current_alias)
+            order = int(args[0]) if args and args[0] is not None else (alias.order or 0)
+            if order == 0:
+                return ""
+            fields = alias.indices.get(order)
+            if fields is None:
+                return f"INDEX_{order}"
+            return "+".join(fields)
+
+        def current_area():
+            return self._get_alias(self._current_alias)
+
+        def b_deleted(args):
+            require_count("Deleted", args, 0)
+            return current_area().deleted()
+
+        def b_recno(args):
+            require_count("RecNo", args, 0)
+            return current_area().recno()
+
+        def b_dbfilter(args):
+            require_count("DbFilter", args, 0)
+            alias = current_area()
+            if alias.filter_block is None:
+                return ""
+            return alias.filter_text or "<bloco>"
+
+        def b_dbclearfilter(args):
+            require_count("DbClearFilter", args, 0)
+            alias = current_area()
+            alias.filter_block, alias.filter_text = None, ""
+            return None
+
+        def b_fieldput(args):
+            require_count("FieldPut", args, 2)
+            alias = current_area()
+            fields = self._alias_fields(self._current_alias)
+            index = int(args[0]) - 1
+            if not 0 <= index < len(fields):
+                raise AdvPLRuntimeError("FieldPut: campo fora da estrutura")
+            if alias.eof():
+                raise AdvPLRuntimeError("FieldPut sem registro corrente")
+            if alias.recno() not in self._record_locks.get(self._current_alias, set()):
+                raise AdvPLRuntimeError(
+                    f"FieldPut em '{fields[index]['nome']}' requer RecLock em '{self._current_alias}'")
+            alias.records[alias.position][fields[index]["nome"].upper()] = args[1]
+            return args[1]
+
+        def b_bof(args):
+            require_count("Bof", args, 0)
+            return current_area().position < 0
+
+        def b_lastrec(args):
+            require_count("LastRec", args, 0)
+            return len(current_area().records)
+
+        def b_fcount(args):
+            require_count("FCount", args, 0)
+            return len(self._alias_fields(self._current_alias))
+
+        def b_fieldname(args):
+            require_count("FieldName", args, 1)
+            fields = self._alias_fields(self._current_alias)
+            index = int(args[0]) - 1
+            return fields[index]["nome"].upper() if 0 <= index < len(fields) else ""
+
+        def b_alias(args):
+            if len(args) > 1:
+                raise AdvPLRuntimeError("Alias espera no maximo o numero da area")
+            return self._current_alias or ""
+
+        def b_indexord(args):
+            require_count("IndexOrd", args, 0)
+            return current_area().order or 0
+
+        def b_in_alias(args):
+            require_count("TestLabInAlias", args, 2)
+            name = str(args[0]).upper()
+            self._get_alias(name)
+            previous = self._current_alias
+            self._current_alias = name
+            try:
+                return self.invoke_block(args[1], [])
+            finally:
+                alias = self._aliases.get(name)
+                if not (previous == name and alias is not None and alias.closed):
+                    self._current_alias = previous
 
         def b_brwlegenda(args):
             if len(args) != 3:
@@ -2151,6 +2376,9 @@ class FixtureInterpreter(Interpreter):
             print(f"[LEGENDA] {args[0]}: {args[1]}")
 
         def b_alias_call(args):
+            if len(args) > 2:
+                # Com argumentos: mesmo tratamento do alias fixo, ALIAS->(Metodo(args)).
+                return b_static_alias_call([str(args[0]).upper(), *args[1:]])
             require_count("TestLabAliasCall", args, 2)
             name = str(args[0]).upper()
             self._get_alias(name)
@@ -2222,20 +2450,28 @@ class FixtureInterpreter(Interpreter):
 
         def b_begin_transaction(args):
             require_count("Begin Transaction", args, 0)
-            if self._transaction_snapshot is not None:
-                raise AdvPLRuntimeError("Transacao aninhada nao suportada")
-            self._transaction_snapshot = copy.deepcopy(self._aliases)
+            self.begin_transaction()
 
         def b_disarm_transaction(args):
             require_count("DisarmTransaction", args, 0)
-            if self._transaction_snapshot is None:
+            if self._transaction_depth == 0:
                 raise AdvPLRuntimeError("DisarmTransaction sem transacao")
-            self._aliases = self._transaction_snapshot
-            self._transaction_snapshot = None
+            if self._transaction_snapshot is not None:
+                self._aliases = self._transaction_snapshot
+                self._transaction_snapshot = None
+            self._transaction_broken = True
 
         def b_end_transaction(args):
             require_count("End Transaction", args, 0)
-            self._transaction_snapshot = None
+            self.end_transaction()
+
+        def b_intransact(args):
+            require_count("InTransact", args, 0)
+            return self._transaction_depth > 0
+
+        def b_fwinttsbreak(args):
+            require_count("FwInTTSBreak", args, 0)
+            return self._transaction_broken
 
         def b_time(args):
             require_count("Time", args, 0)
@@ -2313,6 +2549,12 @@ class FixtureInterpreter(Interpreter):
         builtins["DBORDERNICKNAME"] = b_dbordernickname
         builtins["DBUSEAREA"] = b_dbusearea
         builtins["TESTLABEMBEDDEDSQL"] = b_embedded_sql
+        builtins["GETNEWPAR"] = b_getnewpar
+        builtins["FWISINCALLSTACK"] = b_fwisincallstack
+        builtins["GETSX3CACHE"] = b_getsx3cache
+        builtins["X3OBRIGAT"] = b_x3obrigat
+        builtins["INTRANSACT"] = b_intransact
+        builtins["FWINTTSBREAK"] = b_fwinttsbreak
         builtins["MSEXECAUTO"] = b_msexecauto
         from execauto_runtime import ROUTINES
         for routine in ROUTINES:
@@ -2363,6 +2605,14 @@ class FixtureInterpreter(Interpreter):
         builtins["ISBLIND"] = b_isblind
         builtins["AVISO"] = b_aviso
         builtins["INDEXKEY"] = b_indexkey
+        for _name, _function in {
+            "DELETED": b_deleted, "RECNO": b_recno, "DBFILTER": b_dbfilter,
+            "DBCLEARFILTER": b_dbclearfilter, "FIELDPUT": b_fieldput, "BOF": b_bof,
+            "LASTREC": b_lastrec, "RECCOUNT": b_lastrec, "FCOUNT": b_fcount,
+            "FIELDNAME": b_fieldname, "ALIAS": b_alias, "INDEXORD": b_indexord,
+            "TESTLABINALIAS": b_in_alias,
+        }.items():
+            builtins[_name] = _function
         builtins["BRWLEGENDA"] = b_brwlegenda
         builtins["TESTLABALIASCALL"] = b_alias_call
         builtins["TESTLABALIASFIELD"] = b_alias_field
@@ -2426,6 +2676,50 @@ _ALIAS_CALL = re.compile(
 _ALIAS_FIELD = re.compile(
     r"\(\s*(?P<alias>[A-Za-z_]\w*)\s*\)\s*->\s*(?P<field>[A-Za-z_]\w*)"
 )
+_ALIAS_EXPRESSION_START = re.compile(
+    r"(?:(?<![\w.>:])(?P<static>[A-Za-z_]\w*)|\(\s*(?P<dynamic>[A-Za-z_]\w*)\s*\))\s*->\s*\("
+)
+
+
+def _closing_paren(text, open_index):
+    """Indice do ')' que fecha o '(' em open_index, ignorando strings."""
+    depth, index = 0, open_index
+    while index < len(text):
+        char = text[index]
+        if char in "\"'":
+            end = text.find(char, index + 1)
+            if end == -1:
+                return -1
+            index = end
+        elif char in "([{":
+            depth += 1
+        elif char in ")]}":
+            depth -= 1
+            if depth == 0:
+                return index
+        index += 1
+    return -1
+
+
+def _rewrite_dynamic_alias_calls(line):
+    """ALIAS->(expr) e (cAlias)->(expr) viram TestLabInAlias(alias, {|| expr}): como no
+    AdvPL, a expressao inteira (inclusive argumentos e chamadas aninhadas, como
+    FieldGet(FieldPos(x))) e avaliada com o alias selecionado e a area anterior volta."""
+    result, position = [], 0
+    while True:
+        match = _ALIAS_EXPRESSION_START.search(line, position)
+        if not match:
+            result.append(line[position:])
+            return "".join(result)
+        open_index = match.end() - 1
+        close_index = _closing_paren(line, open_index)
+        if close_index == -1:
+            result.append(line[position:])
+            return "".join(result)
+        inner = _rewrite_dynamic_alias_calls(line[open_index + 1:close_index].strip())
+        alias = f"'{match.group('static')}'" if match.group("static") else match.group("dynamic")
+        result.append(f"{line[position:match.start()]}TestLabInAlias({alias}, {{|| {inner}}})")
+        position = close_index + 1
 _STATIC_ALIAS_CALL = re.compile(
     r"\b(?P<alias>[A-Za-z_]\w*)\s*->\s*\(\s*"
     r"(?P<method>[A-Za-z_]\w*)\s*\((?P<args>.*?)\)\s*\)"
@@ -2495,26 +2789,11 @@ def _adapt_advpl_line(line):
         ),
         line,
     )
-    line = _ALIAS_CALL.sub(
-        lambda match: (
-            f"TestLabAliasCall({match.group('alias')}, "
-            f"'{match.group('method')}')"
-        ),
-        line,
-    )
+    line = _rewrite_dynamic_alias_calls(line)
     line = _ALIAS_FIELD.sub(
         lambda match: (
             f"TestLabAliasField({match.group('alias')}, "
             f"'{match.group('field')}')"
-        ),
-        line,
-    )
-    line = _STATIC_ALIAS_CALL.sub(
-        lambda match: (
-            f"TestLabStaticAliasCall('{match.group('alias')}', "
-            f"'{match.group('method')}'"
-            + (f", {match.group('args')}" if match.group("args").strip() else "")
-            + ")"
         ),
         line,
     )
@@ -2580,10 +2859,6 @@ def adapt_headless_ui(source):
         elif _ACTIVATE_DIALOG.match(line) or _ACTIVATE_MSDIALOG.match(line):
             indent = line[: len(line) - len(line.lstrip())]
             lines.append(f"{indent}TestLabActivateDialog()")
-        elif _BEGIN_TRANSACTION.match(line):
-            lines.append(f"{line[:len(line) - len(line.lstrip())]}TestLabBeginTransaction()")
-        elif _END_TRANSACTION.match(line):
-            lines.append(f"{line[:len(line) - len(line.lstrip())]}TestLabEndTransaction()")
         elif environment := _PREPARE_ENVIRONMENT.match(line):
             lines.append(
                 f"{environment.group('indent')}TestLabPrepareEnvironment("

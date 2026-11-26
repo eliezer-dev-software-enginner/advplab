@@ -351,3 +351,24 @@ dicionario com tamanho, padding de campos caractere, `xFilial` corrigido (prefix
 `RecLock`/`FWGetArea` dentro de alias, `U_` carregadas da pasta e, no LivrePL, `^` e `SHA256`.
 Os pontos de entrada rodaram por um fonte de teste que posiciona o SC5 e declara `ParamIXB`,
 como o Protheus faz antes de chama-los.
+
+## FAT010 validada de ponta a ponta (26/11/2026)
+
+Sem alterar os fontes da FAT010 (`MATUCOMP.prw`, `UFATE007.prw`, `UFATE008.prw`; hash
+conferido), numa copia com mock de NFCom (SF2, SD2, SA1, SB1, SC6, SFX com `X3_CBOX`):
+
+- `MATUCOMP` -> `UFATE007`: nota simples, substitutiva com chave 62 valida e aviso de
+  classificacao, tipo de servico invalido, conflito com complemento existente (o item ja
+  gravado e desfeito por `DisarmTransaction` + `Break`), digito verificador errado, NF-e
+  ignorada, motivo sem substituicao e nota inexistente; dentro da transacao do faturamento,
+  a partir da MATA920 (sai) e na exclusao (sai);
+- `UFATE008`: reprocessa desde `MV_XF010I` (2 processadas, 4 com erro, NF-e e nota anterior
+  a data ignoradas) e recusa parametro mal formatado, data invalida, data futura e chamada
+  dentro de transacao.
+
+Foi preciso: `ALIAS->(expr)` avaliado inteiro no alias, `R_E_C_N_O_` estavel, `DbSeek`
+com chave completada, `IndexKey` real, transacao como bloco com `Break` (LivrePL), funcoes
+de area, `GetSX3Cache`/`X3Obrigat`/`GetNewPar`/`FWIsInCallStack` e, no LivrePL, `StrTokArr`.
+Observacao levada ao Eliezer: dentro da transacao do faturamento, um erro num item posterior
+deixa gravado o complemento do item anterior (o codigo devolve o erro sem desarmar a
+transacao do chamador, como documenta).

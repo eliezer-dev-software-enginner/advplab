@@ -167,7 +167,7 @@ def execute(sql, params, tables):
                     if value is None:
                         value = 0 if kinds.get(name) == "N" else ""
                     row.append(value)
-                row += [str(record.get("D_E_L_E_T_") or " "), recno]
+                row += [str(record.get("D_E_L_E_T_") or " "), record.get("R_E_C_N_O_", recno)]
                 rows.append(row)
             if rows:
                 marks = ", ".join("?" * len(rows[0]))

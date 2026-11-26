@@ -16,8 +16,7 @@
   para o agente ler os diagnósticos sem depender do texto.
 - [x] Lacunas achadas no primeiro teste real do agente: `SuperGetMV` simulado aqui
   (ADR-063) e comando `Default` implementado no LivrePL (26/11/2026).
-- [ ] Avaliar `GetNewPar(cParam, uPadrao)`, da mesma família de `SuperGetMV`, quando
-  aparecer num caso real.
+- [x] `GetNewPar(cParam, uPadrao)` (FAT010, 26/11/2026).
 - [x] APIs REST TLPP (`--api-case`, `--api-all`, `cenariosApi`), cliente `FWRest`
   (`respostasHttp`), mocks com JSON e referencias e gerador `--api` (26/11/2026, ADR-064 a 067).
 - [ ] REST ADVPL classico (`WSRESTFUL`/`WSMETHOD` com `::SetResponse`, `::GetContent`) e
@@ -27,6 +26,9 @@
   `U_` de outros fontes da pasta; GAP013 validado de ponta a ponta (26/11/2026, ADR-069 a 072).
 - [ ] Outras rotinas automaticas (MATA010, MATA030, MATA103...) quando aparecerem num caso real.
 - [ ] `TCQuery` (comando) e `%Order:%` no `BeginSql`.
+- [x] FAT010 validada de ponta a ponta: expressoes em alias, `R_E_C_N_O_`, chave de indice
+  com tamanho, transacao com `Break`, funcoes de area e dicionario (26/11/2026, ADR-073 a 075).
+- [ ] `DbAppend`, `DbRecall` e `Alias(n)` por numero de area.
 - [x] Runner do DGB Knowledge Hub (`dgb-knowledge-ai/runner`): `cenario_api` em
   `/executar` e secoes de API no guia de `/modelo-mock` (26/11/2026).
 - [x] `ALIAS->(FWGetArea())` e `ALIAS->(FWRestArea(a))`, usados pelos pontos de entrada

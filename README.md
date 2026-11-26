@@ -359,7 +359,36 @@ restrita ao proprio arquivo.
 
 `FWSM0Util():GetSM0Data(cEmp, cFil, {"M0_ESTENT"})` le a tabela `SM0` do mock;
 `LockByName`/`UnLockByName` controlam travas por nome na execucao; `FunName`/`SetFunName`;
-`FWNoAccent`; `SHA256` (no LivrePL).
+`FWNoAccent`; `SHA256` e `StrTokArr` (no LivrePL); `GetNewPar(cParametro, xPadrao)`.
+
+- **Dicionario:** `GetSX3Cache(cCampo, "X3_CBOX")` le os atributos de `campos` (`tipo`,
+  `tamanho`, `decimais`, `titulo`, `cbox`, `picture`, `obrigatorio`...); campo inexistente
+  devolve Nil. `X3Obrigat(cCampo)` le `"obrigatorio": true`.
+- **Pilha de chamadas:** `FWIsInCallStack("MATA460")` olha as funcoes em execucao e a lista
+  `"PILHACHAMADAS": ["MATA460"]` do `ambiente`, para simular a rotina do Protheus que
+  chamou o fonte.
+
+### Areas de trabalho
+
+- `ALIAS->(expr)` e `(cAlias)->(expr)` avaliam a expressao inteira com o alias selecionado
+  e voltam a area anterior, como no AdvPL: `(cAlias)->(FieldGet(FieldPos(cCampo)))` le o
+  campo de `cAlias`.
+- Cada registro tem `R_E_C_N_O_` fixo (guardado fora dos dados): `RecNo()` e `DbGoTo()`
+  continuam valendo depois de `DbSetOrder`; `DbSetOrder(0)` volta a ordem de inclusao.
+- `DbSeek` compara a chave do indice como o banco: caractere completado ate o `tamanho`,
+  data `AAAAMMDD` e numero alinhado a direita. `IndexKey(n)` devolve a expressao do indice
+  (`"B1_FILIAL+B1_COD"`); SD2 (1 e 3) e SF2 ganharam indices padrao.
+- `Deleted`, `RecNo`, `DbFilter`, `DbClearFilter`, `FieldPut` (exige `RecLock`), `Bof`,
+  `LastRec`/`RecCount`, `FCount`, `FieldName`, `Alias` e `IndexOrd`. `RecLock` aceita os
+  cinco argumentos (`lSoft`, `lMulti`, `lHelp` sao aceitos e ignorados).
+
+### Transacoes
+
+`Begin Transaction ... End Transaction` e um bloco (LivrePL), como o comando do Protheus
+(`BEGIN SEQUENCE` por dentro): `Break` salta para depois do `End Transaction`. As tabelas
+voltam ao estado do inicio da transacao mais externa com `DisarmTransaction()` ou quando um
+erro atravessa o bloco. Transacoes aninhadas sao aceitas. `InTransact()` informa se ha
+transacao aberta e `FwInTTSBreak()` se ela foi desarmada.
 
 ### Clientes `FWRest` e funcoes simuladas com JSON
 
