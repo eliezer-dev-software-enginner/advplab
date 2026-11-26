@@ -346,6 +346,24 @@ def _show_body(text):
         return text
 
 
+def function_label(function):
+    return "U_" + function.name if function.kind == "USER" else function.name
+
+
+def dispatch(interpreter, endpoint, request):
+    """Executa a funcao da rota com oRest = request (como o servico REST do AppServer)
+    e devolve o nome exibido da funcao. A resposta fica em request."""
+    previous = interpreter.globals.get("OREST")
+    interpreter.globals["OREST"] = request
+    interpreter.blind = True
+    function = endpoint["funcao"]
+    try:
+        interpreter.call_function(function.name, [])
+    finally:
+        interpreter.globals["OREST"] = previous
+    return function_label(function)
+
+
 def run_api_case(interpreter, case):
     name = case["nome"]
     method = case["metodo"].upper()
@@ -364,15 +382,7 @@ def run_api_case(interpreter, case):
         method, split.path, _text_map(name, "cabecalhos", case.get("cabecalhos")),
         query, path_params, _body_text(case.get("corpo")),
     )
-    previous = interpreter.globals.get("OREST")
-    interpreter.globals["OREST"] = request
-    interpreter.blind = True
-    function = endpoint["funcao"]
-    try:
-        interpreter.call_function(function.name, [])
-    finally:
-        interpreter.globals["OREST"] = previous
-    label = "U_" + function.name if function.kind == "USER" else function.name
+    label = dispatch(interpreter, endpoint, request)
     print(f"[API] {name}: {method} {case['caminho']} -> {label}() -> HTTP {request.status}")
     for key, value in request.response_headers:
         print(f"  {key}: {value}")

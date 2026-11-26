@@ -390,6 +390,42 @@ voltam ao estado do inicio da transacao mais externa com `DisarmTransaction()` o
 erro atravessa o bloco. Transacoes aninhadas sao aceitas. `InTransact()` informa se ha
 transacao aberta e `FwInTTSBreak()` se ela foi desarmada.
 
+### Servidor REST local (`--serve`)
+
+`advplab --serve` publica as rotas REST dos fontes numa porta HTTP local, como o servico
+REST do AppServer, para testar com `curl`, Postman ou um front-end:
+
+```bash
+advplab --serve                       # fontes com rotas da pasta atual
+advplab --serve Fontes/Clientes.tlpp --port 9000
+curl -X POST http://127.0.0.1:8080/rest/gap013/pedidos -H "tenantId: 01,010001" -d @pedido.json
+```
+
+```text
+[SERVE] http://127.0.0.1:8080/rest (Ctrl+C encerra)
+  POST   /rest/gap013/pedidos -> U_UGAP013W()
+  POST   /rest/gap013/pedidos/validar -> U_G13Check()
+[EXECAUTO] MATA410 inclusao: pedido de venda 000401 (1 item(ns))
+[SERVE] POST /rest/gap013/pedidos -> U_UGAP013W() -> 201 (71 ms)
+```
+
+- As rotas saem de `@Get`/`@Post`/`@Put`/`@Patch`/`@Delete`, com o prefixo `--prefix`
+  (padrao `/rest`, como no `appserver.ini`; `--prefix ""` desliga). Rota inexistente: 404;
+  metodo nao atendido no caminho: 405 com `Allow`.
+- As tabelas do mock ficam em memoria enquanto o servidor estiver no ar: o que um POST
+  grava, o GET seguinte enxerga. Reiniciar volta ao mock; com `--persist`, o estado vai
+  para `state.json` depois de cada requisicao e o proximo servidor parte dele.
+- Erro AdvPL na rota: HTTP 500 com `{"code": 500, "message": ...}`, o erro no terminal e
+  o servidor continua. Depois de cada requisicao, transacoes abertas sao desfeitas e as
+  travas (`RecLock`, `LockByName`) criadas nela sao liberadas, como no fim da thread do
+  AppServer.
+- Sem `Content-Type` definido pela rota, a resposta vai como `application/json` quando o
+  corpo e JSON e `text/plain` nos demais casos; o texto vai em UTF-8.
+- Ctrl+C ou SIGTERM encerram o servidor.
+- Escuta em `127.0.0.1` (`--host` muda); sem autenticacao, TLS ou CORS. As requisicoes
+  sao atendidas uma por vez. Um cliente `FWRest` dentro dos fontes continua usando
+  `respostasHttp` do mock.
+
 ### Clientes `FWRest` e funcoes simuladas com JSON
 
 O AdvPLab nao acessa a rede. Cada chamada `FWRest` precisa de uma resposta em `respostasHttp`:
@@ -917,7 +953,7 @@ O SQL é montado e seus parâmetros são vinculados pela lógica original, mas n
 
 - os controles `SAY`, `GET` e `BUTTON` não possuem interação visual; `dialogos` injeta o estado final esperado;
 - funções nativas simuladas não aceitam argumentos `@`; a passagem por referência vale para funções de usuário e para mocks com `referencias`;
-- APIs REST: não há porta HTTP, autenticação, prefixo `/rest` do `appserver.ini`, CORS, `WSRESTFUL` (ADVPL clássico) nem `HttpGet`/`HttpPost`; o cliente usa somente `FWRest`;
+- APIs REST: `--serve` abre uma porta local, mas sem autenticação, TLS, CORS nem paralelismo; não há `WSRESTFUL` (ADVPL clássico) nem `HttpGet`/`HttpPost`; o cliente usa somente `FWRest` com respostas do mock;
 - SQL roda no dialeto do SQLite (com `TOP`, `ISNULL`, `LEN` e `NOLOCK` adaptados); `MSExecAuto` só simula a MATA410, sem gatilhos nem cálculo fiscal; outras rotinas automáticas precisam de um retorno em `funcoes`;
 - a exportação é validada em memória e não cria um `.xls` físico;
 - `FWExecStatement` não interpreta SQL nem aplica automaticamente os filtros aos registros do fixture;

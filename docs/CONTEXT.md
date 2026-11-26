@@ -83,6 +83,7 @@ IDs literais de `GetValue('SUBMODELO', 'CAMPO')` tambem sao comparados aos IDs d
 | `semantic.py` | Valida identificadores e chamadas contra simbolos e funcoes conhecidas |
 | `executor.py` | Descobre entrada/fixture, valida e executa pelo interpretador |
 | `main.py` | CLI `advplab --init`, `--mvc1`, `--api`, `-run` (com `--mvc-case`, `--api-case`, `--api-all`) e `-validate` |
+| `rest_server.py` | `--serve`: rotas REST numa porta HTTP local, estado em memoria entre requisicoes |
 | `sql_runtime.py` | `BeginSql`, `TCGenQry`, `MPSysOpenQuery`: SQL executado num SQLite em memoria com as tabelas do mock |
 | `execauto_runtime.py` | `MSExecAuto` com a MATA410 gravando SC5/SC6 em memoria |
 | `mock_scan.py` | Le os fontes da pasta e monta o `mock.jsonc` do `--init` ja preenchido |
@@ -372,3 +373,12 @@ de area, `GetSX3Cache`/`X3Obrigat`/`GetNewPar`/`FWIsInCallStack` e, no LivrePL, 
 Observacao levada ao Eliezer: dentro da transacao do faturamento, um erro num item posterior
 deixa gravado o complemento do item anterior (o codigo devolve o erro sem desarmar a
 transacao do chamador, como documenta).
+
+## Servidor REST local (26/11/2026)
+
+`advplab --serve [FONTE_OU_PASTA] [--port 8080] [--host 127.0.0.1] [--prefix /rest]
+[--persist]` publica as rotas dos fontes (`rest_server.py`) com um unico interpretador:
+as tabelas do mock ficam em memoria entre requisicoes. Testado com o GAP013 via `curl`:
+validacao 200, inclusao 201 (pedido 000401), reenvio 200 `existente`, revisao 2 200
+`atualizado`, sem tenant 400, 404, 405 com `Allow`, fora do prefixo 404; com `--persist`,
+o servidor reiniciado reconhece o pedido gravado antes.

@@ -247,7 +247,8 @@ advplab -run Fontes/ALIASMVC.prw --mvc-case incluir-registro
 - `-run` executa apenas a entrada e os ramos alcancados.
 - `--mvc-case` verifica o cenario declarado e o estado final esperado.
 - Em APIs, `--api-case NOME` envia uma requisicao de `cenariosApi` a rota anotada e
-  `--api-all` roda todos os cenarios.
+  `--api-all` roda todos os cenarios. `advplab --serve` publica as rotas em
+  `http://127.0.0.1:8080/rest` para testar com curl, Postman ou um front-end.
 - Use `--persist` somente quando quiser criar ou atualizar `state.json` conscientemente.
 
 ### Confira o executavel instalado
@@ -726,6 +727,17 @@ O cliente nao acessa a rede: cada chamada `FWRest` precisa de uma resposta em
 `respostasHttp` (metodo, url completa, status e corpo). Use `erro` no lugar de `status`
 para simular falha de conexao e `requisicaoEsperada` para conferir o corpo e os
 cabecalhos enviados.
+
+## Servidor local
+
+```bash
+advplab --serve --port 8080
+curl http://127.0.0.1:8080/rest/@ROUTE@
+```
+
+`--serve` publica as rotas dos fontes da pasta em `http://127.0.0.1:8080/rest`. As
+tabelas do mock ficam em memoria enquanto o servidor estiver no ar: um POST que inclui
+aparece no GET seguinte; reiniciar volta ao mock (ou a `state.json`, com `--persist`).
 
 ## Ajustar a tabela
 

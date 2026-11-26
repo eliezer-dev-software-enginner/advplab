@@ -84,6 +84,13 @@ def main(argv=None):
                         help="adiciona legendas padrao ao projeto --mvc1")
     action.add_argument("--init", action="store_true",
                         help="cria mock.jsonc no diretorio atual sem sobrescrever, preenchido com o que os fontes da pasta usam")
+    action.add_argument("--serve", nargs="?", const=".", metavar="FONTE_OU_PASTA",
+                        help="publica as rotas REST (@Get, @Post...) numa porta HTTP local; "
+                             "sem argumento, todos os fontes com rotas da pasta atual")
+    parser.add_argument("--port", type=int, default=8080, help="porta do --serve (padrao: 8080)")
+    parser.add_argument("--host", default="127.0.0.1", help="endereco do --serve (padrao: 127.0.0.1)")
+    parser.add_argument("--prefix", default="/rest",
+                        help='prefixo das rotas no --serve, como no appserver.ini (padrao: /rest; "" desliga)')
     action.add_argument("--preview", metavar="ARQUIVO.PRW",
                         help="pre-visualiza o primeiro browse no terminal usando o mock")
     action.add_argument("-run", "--run", dest="source", metavar="ARQUIVO.PRW")
@@ -193,6 +200,26 @@ def main(argv=None):
                     f"{len(scan.dialogs)} dialogo(s), {len(scan.routes)} rota(s) REST, "
                     f"{len(scan.http)} chamada(s) FWRest"
                 )
+        elif args.serve is not None:
+            if (args.entry or args.mvc_case or args.api_case or args.api_all or args.args_json is not None
+                    or args.arg or args.tds_config or args.tds_cli or args.include or args.compile_order
+                    or args.dry_run):
+                raise FixtureError("--serve aceita somente --fixture, --persist, --port, --host, --prefix e --name-profile")
+            from executor import _project_root, discover_fixture
+            from fixture_runtime import Fixture, SourceUnitError
+            from rest_server import RestServer, load_server_units, serve
+            target = Path(args.serve).resolve()
+            probe = target if target.is_file() else target / "_"
+            fixture_path = Path(args.fixture).resolve() if args.fixture else discover_fixture(probe)
+            fixture = Fixture.from_file(fixture_path)
+            try:
+                units = load_server_units(target, fixture, _project_root(probe, fixture_path))
+                server = RestServer(units, fixture, prefix=args.prefix, name_profile=args.name_profile,
+                                    state_path=fixture_path.parent / "state.json" if args.persist else None,
+                                    source_name=str(target))
+            except SourceUnitError as exc:
+                raise SourceValidationError(exc.source_name, exc.source, exc.original) from exc
+            serve(server, host=args.host, port=args.port)
         elif args.compile_source:
             if args.fixture or args.entry or args.mvc_case or args.api_case or args.api_all or args.persist or args.args_json:
                 raise CompileError("-compile nao aceita opcoes de fixture ou execucao")

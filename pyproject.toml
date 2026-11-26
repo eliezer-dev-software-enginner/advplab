@@ -13,4 +13,4 @@ advplab = "main:main"
 advpl-testlab = "main:main"
 
 [tool.setuptools]
-py-modules = ["diagnostics", "executor", "fixture_runtime", "main", "semantic", "state_store", "scaffold", "tds_session", "browse_preview", "rest_runtime", "mock_scan", "sql_runtime", "execauto_runtime"]
+py-modules = ["diagnostics", "executor", "fixture_runtime", "main", "semantic", "state_store", "scaffold", "tds_session", "browse_preview", "rest_runtime", "mock_scan", "sql_runtime", "execauto_runtime", "rest_server"]

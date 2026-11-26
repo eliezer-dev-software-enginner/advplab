@@ -29,6 +29,8 @@
 - [x] FAT010 validada de ponta a ponta: expressoes em alias, `R_E_C_N_O_`, chave de indice
   com tamanho, transacao com `Break`, funcoes de area e dicionario (26/11/2026, ADR-073 a 075).
 - [ ] `DbAppend`, `DbRecall` e `Alias(n)` por numero de area.
+- [x] `--serve`: rotas REST numa porta HTTP local com estado em memoria (26/11/2026, ADR-076).
+- [ ] `--serve`: autenticacao Basic opcional e CORS para front-end em outra origem, quando pedidos.
 - [x] Runner do DGB Knowledge Hub (`dgb-knowledge-ai/runner`): `cenario_api` em
   `/executar` e secoes de API no guia de `/modelo-mock` (26/11/2026).
 - [x] `ALIAS->(FWGetArea())` e `ALIAS->(FWRestArea(a))`, usados pelos pontos de entrada

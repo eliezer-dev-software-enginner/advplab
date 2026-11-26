@@ -574,3 +574,11 @@
 - **Data:** 26/11/2026
 - **Contexto:** `UFATE007` faz `DisarmTransaction()` + `Break` dentro de `Begin Transaction`. O advplab trocava cada linha por uma chamada solta; o `Break` subia como erro.
 - **Decisao:** o LivrePL reconhece `BEGIN TRANSACTION ... END TRANSACTION` como bloco (o comando do Protheus abre um `BEGIN SEQUENCE`): `Break` vai para depois do fim, e ganchos `begin_transaction`/`end_transaction`/`abort_transaction` ficam vazios na linguagem. O advplab os implementa: transacoes aninhadas, snapshot na mais externa, desfazimento por `DisarmTransaction` ou por erro, `InTransact` e `FwInTTSBreak`.
+
+## ADR-076 — `--serve`: rotas REST numa porta local
+
+- **Data:** 26/11/2026
+- **Contexto:** O Eliezer pediu para rodar a API em localhost e fazer requisicoes as rotas com o servidor no ar.
+- **Decisao:** `http.server` da biblioteca padrao, um unico interpretador e requisicoes atendidas uma por vez (o interpretador nao e paralelo). As tabelas ficam em memoria entre requisicoes, que e o que permite testar sequencias (incluir, consultar, alterar); `--persist` grava `state.json` apos cada requisicao. A execucao da rota reaproveita `dispatch` do `--api-case`. Prefixo `/rest` por padrao (o do `appserver.ini`), 404/405 com `Allow`, erro AdvPL vira 500 sem derrubar o servidor. Depois de cada requisicao: pilha de chamadas restaurada, transacoes abertas desfeitas e travas criadas na requisicao liberadas, como no fim da thread do AppServer. Escuta em `127.0.0.1` por padrao.
+- **Fora por enquanto:** autenticacao, TLS, CORS e paralelismo; `FWRest` dos fontes continua usando `respostasHttp`.
+- **Validacao:** `tests/test_rest_server.py` (5, um deles com porta HTTP real) e o GAP013 via `curl`.
