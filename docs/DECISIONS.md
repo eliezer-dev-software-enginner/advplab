@@ -494,3 +494,32 @@
 - **Relacionado:** o comando `Default`, usado no mesmo fonte, foi implementado no LivrePL (linguagem). No AdvPLab ele segue a regra de declaracoes antes dos comandos.
 - **Validacao:** `SuperGetMVTests` em `tests/test_getmv.py` (leitura, padrao, ausencia sem padrao, argumentos invalidos, fonte `ZDESCONTO` com `Default`) e CLI com mock com e sem `MV_ZDESC`.
 
+
+## ADR-064 — APIs REST TLPP e cliente FWRest simulados na fronteira do fonte
+
+- **Data:** 26/11/2026
+- **Contexto:** O Eliezer pediu suporte a testar codigo de API, citando o GAP013 (rotas `@Post` com `oRest` e cliente `FWRest`). O AdvPLab tratava `@Post(...)` como controle de tela e nao conhecia `oRest`, `JsonObject`, `Try/Catch` nem `FWRest`.
+- **Decisao:** Sintaxe e `JsonObject` ficam no LivrePL (linguagem e classe nativa do AppServer). O AdvPLab simula so o que o Protheus/AppServer fornece ao fonte: `oRest` por requisicao (`cenariosApi`, rota escolhida pela anotacao e pelo caminho) e `FWRest` com respostas declaradas (`respostasHttp`). Nao ha servidor HTTP nem rede. A semantica segue o TDN: `setResponse` concatena, `setFault` forca 500, `FWRest` aceita 200-201 (200-299 com `SetLegacySuccess(.F.)`), `SetChkStatus(.F.)` devolve `.T.` com qualquer resposta, `GetHTTPCode` e texto. Chamada `FWRest` sem resposta configurada e erro, para nao esconder mock incompleto.
+- **Consequencias:** `-validate` passa a aceitar `.tlpp` com anotacoes e a rejeitar rotas duplicadas. `WSRESTFUL`, `HttpGet`/`HttpPost`, autenticacao e configuracao do servidor continuam fora.
+- **Validacao:** `tests/test_rest_api.py` (servidor, cliente, mocks e gerador) e os fontes reais do GAP013 em diretorio temporario.
+
+## ADR-065 — Passagem por referencia preservada e `If (` no inicio da linha
+
+- **Data:** 26/11/2026
+- **Contexto:** O adaptador de linhas removia o `@` dos argumentos, herdado de quando o LivrePL nao suportava referencia; `U_G13Valid(..., @aErros, @oEntrada)` perdia o objeto preenchido. Tambem trocava todo `If(` por `IIf(`, quebrando `If (n := x) > 0`.
+- **Decisao:** Manter o `@` (o LivrePL ja propaga a alteracao) e so converter `If(` em `IIf(` quando ha codigo antes dele na linha. Funcoes nativas simuladas continuam recusando argumentos `@`.
+- **Validacao:** suite completa sem regressao e testes de referencia entre funcoes de usuario e de `If` com atribuicao.
+
+## ADR-066 — JSON e referencias em `funcoes` do mock
+
+- **Data:** 26/11/2026
+- **Contexto:** Rotinas de API devolvem status e preenchem objetos por referencia (`U_UGAP013P(oEnvio, @aErros, @oPedido)`); o mock so devolvia um valor fixo.
+- **Decisao:** Valor objeto em `funcoes` vira `JsonObject`. A forma `{"retorno": x, "referencias": {"N": y}}` (somente essas chaves) grava `y` no argumento N, que precisa ter sido passado com `@`; caso contrario, erro explicito.
+- **Validacao:** testes de retorno JSON, referencia preenchida e referencia sem `@`.
+
+## ADR-067 — Gerador `--api1`
+
+- **Data:** 26/11/2026
+- **Contexto:** O Eliezer pediu uma opcao para gerar codigo de API, como o `--mvc1`.
+- **Decisao:** `--api1 [--table ALIAS]` gera uma API REST TLPP com CRUD da tabela (GET lista, GET/PUT/DELETE por codigo, POST) com respostas JSON e erros 400/404/409, um cliente `FWRest` e um mock com oito cenarios e uma resposta HTTP. Reaproveita AGENTS, `.gitignore` e a skill Monasteiro, que ganhou a secao de APIs. Mesmas regras do `--mvc1`: sem sobrescrever, sem opcoes de execucao, remocao do que foi criado em falha.
+- **Validacao:** projeto gerado valida (11 funcoes), passa 8/8 cenarios com `--api-all`, o cliente devolve 1 registro e a persistencia encadeia inclusao e listagem.

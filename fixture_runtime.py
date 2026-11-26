@@ -1,4 +1,5 @@
 import copy
+import uuid
 import json
 import re
 import sys
@@ -106,7 +107,9 @@ def _load_livrepl():
 
 _load_livrepl()
 
-from interpreter import AdvPLBlock, AdvPLObject, AdvPLRuntimeError, Interpreter
+from interpreter import (
+    AdvPLBlock, AdvPLObject, AdvPLRuntimeError, Interpreter, VariableReference,
+)
 from advpl_date import AdvPLDate
 from lexer import LexError
 from naming import NameCollisionError
@@ -130,6 +133,8 @@ class Fixture:
         ambiente=None,
         dialogos=None,
         cenarios_mvc=None,
+        cenarios_api=None,
+        respostas_http=None,
     ):
         self.parametros = self._normalize_parameters(
             [] if parametros is None else parametros
@@ -150,6 +155,13 @@ class Fixture:
         self.dialogos = self._validate_dialogs([] if dialogos is None else dialogos)
         self.cenarios_mvc = self._validate_mvc_cases(
             [] if cenarios_mvc is None else cenarios_mvc
+        )
+        from rest_runtime import validate_api_cases, validate_http_responses
+        self.cenarios_api = validate_api_cases(
+            [] if cenarios_api is None else cenarios_api
+        )
+        self.respostas_http = validate_http_responses(
+            [] if respostas_http is None else respostas_http
         )
 
     @classmethod
@@ -172,6 +184,8 @@ class Fixture:
             ambiente=data.get("ambiente", []),
             dialogos=data.get("dialogos", []),
             cenarios_mvc=data.get("cenariosMvc", []),
+            cenarios_api=data.get("cenariosApi", []),
+            respostas_http=data.get("respostasHttp", []),
         )
 
     @staticmethod
@@ -712,7 +726,11 @@ class FixtureInterpreter(Interpreter):
         self.preview_result = None
         self.mvc_case = None
         self.mvc_result = None
+        self.http_requests = []
+        self.blind = False
         super().__init__(program, name_profile=name_profile)
+        from rest_runtime import RestUnavailable
+        self.globals["OREST"] = RestUnavailable()
         self._fixture_function_symbols = {}
         for name in self.fixture.funcoes:
             key = self.name_policy.key(name)
@@ -790,6 +808,10 @@ class FixtureInterpreter(Interpreter):
             return
         return super().assign_target(target, value)
 
+    def http_response(self, verb, url):
+        from rest_runtime import find_http_response
+        return find_http_response(self.fixture.respostas_http, verb, url)
+
     @property
     def virtual_files(self):
         return dict(self._virtual_files)
@@ -809,12 +831,38 @@ class FixtureInterpreter(Interpreter):
         upper = name.upper()
         configured = self._fixture_function_symbols.get(self.name_policy.key(name))
         if configured is not None and upper not in self.builtins:
-            return self.fixture.get_function_result(configured)
+            return self._mocked_result(name, self.fixture.get_function_result(configured), args)
         if (upper.startswith("U_")
                 and self.name_policy.key(upper) not in self.user_functions
                 and self.name_policy.key(upper[2:]) in self.functions):
             upper = upper[2:]
         return super().call_function(upper, args)
+
+    @staticmethod
+    def _mocked_result(name, result, args):
+        """Valor de 'funcoes': objetos JSON viram JsonObject. A forma
+        {"retorno": x, "referencias": {"2": y}} tambem grava y no 2o argumento,
+        que deve ser passado com @."""
+        if not isinstance(result, dict):
+            return result
+        from json_object import from_plain
+        if "retorno" not in result or not set(result) <= {"retorno", "referencias"}:
+            return from_plain(copy.deepcopy(result))
+        references = result.get("referencias") or {}
+        if not isinstance(references, dict):
+            raise AdvPLRuntimeError(f"{name}: 'referencias' do mock deve ser objeto")
+        for position, value in references.items():
+            if not str(position).isdigit() or int(position) < 1:
+                raise AdvPLRuntimeError(
+                    f"{name}: chave '{position}' de 'referencias' deve ser a posicao do argumento (1, 2...)"
+                )
+            index = int(position) - 1
+            if index >= len(args) or not isinstance(args[index], VariableReference):
+                raise AdvPLRuntimeError(
+                    f"{name}: o mock grava o argumento {position}, que deve ser passado por referencia (@)"
+                )
+            args[index].set(from_plain(copy.deepcopy(value)))
+        return from_plain(copy.deepcopy(result["retorno"]))
 
     def apply_binop(self, op, left, right):
         if op == "!=":
@@ -1659,7 +1707,8 @@ class FixtureInterpreter(Interpreter):
             field = f"{alias}_FILIAL"
             if records and field in records[0]:
                 return records[0][field]
-            return self._prepared_branch or "01"
+            branch = self.globals.get(self.name_policy.key("CFILANT"))
+            return self._prepared_branch or (branch if isinstance(branch, str) and branch else "01")
 
         def b_posicione(args):
             if len(args) != 4:
@@ -1767,6 +1816,56 @@ class FixtureInterpreter(Interpreter):
                 raise AdvPLRuntimeError("FWMsgRun espera componente, bloco, titulo e mensagem")
             print(f"[PROGRESSO] {args[2]}: {args[3]}")
             return self.invoke_block(args[1], [])
+
+        def b_processa(args):
+            if not 1 <= len(args) <= 4 or not isinstance(args[0], AdvPLBlock):
+                raise AdvPLRuntimeError("Processa espera bloco, titulo, mensagem e lAbort opcionais")
+            title = args[1] if len(args) > 1 and isinstance(args[1], str) else ""
+            message = args[2] if len(args) > 2 and isinstance(args[2], str) else ""
+            print(f"[PROGRESSO] {title}: {message}".rstrip(": "))
+            return self.invoke_block(args[0], [])
+
+        def b_procregua(args):
+            if len(args) > 1:
+                raise AdvPLRuntimeError("ProcRegua espera o total de passos")
+            return None
+
+        def b_incproc(args):
+            if len(args) > 1 or (args and not isinstance(args[0], str)):
+                raise AdvPLRuntimeError("IncProc espera mensagem opcional como texto")
+            if args and args[0]:
+                print(f"[PROGRESSO] {args[0]}")
+            return None
+
+        def b_fwuuidv4(args):
+            if len(args) > 1 or (args and not isinstance(args[0], bool)):
+                raise AdvPLRuntimeError("FWUUIDV4 espera logico opcional")
+            return str(uuid.uuid4())
+
+        def b_isblind(args):
+            require_count("IsBlind", args, 0)
+            return self.blind
+
+        def b_aviso(args):
+            if not 3 <= len(args) <= 6 or not isinstance(args[0], str) \
+                    or not isinstance(args[1], str) or not isinstance(args[2], list) \
+                    or not args[2] or not all(isinstance(item, str) for item in args[2]):
+                raise AdvPLRuntimeError(
+                    "Aviso espera titulo, mensagem e array de botoes (texto)"
+                )
+            print(f"[AVISO] {args[0]}: {args[1]} {args[2]}")
+            call_key = ("AVISO", _format_advpl_arguments(args[:3]))
+            occurrence = self._prw_function_calls.get(call_key, 0) + 1
+            self._prw_function_calls[call_key] = occurrence
+            choice = self.fixture.get_prw_function_result(
+                self.source_name, "Aviso", args[:3], occurrence=occurrence,
+            )
+            if isinstance(choice, bool) or not isinstance(choice, int) \
+                    or not 1 <= choice <= len(args[2]):
+                raise AdvPLRuntimeError(
+                    f"Aviso: retorno simulado deve ser o numero do botao (1 a {len(args[2])})"
+                )
+            return choice
 
         def b_indexkey(args):
             require_count("IndexKey", args, 1)
@@ -1974,11 +2073,21 @@ class FixtureInterpreter(Interpreter):
         builtins["FWEXECSTATEMENT"] = b_fwexecstatement
         builtins["FWBROWSE"] = b_fwbrowse
         builtins["FWMBROWSE"] = b_fwbrowse
+        from rest_runtime import FWRestClient
+        builtins["FWREST"] = lambda args: FWRestClient(self)
         builtins["FWFORMSTRUCT"] = lambda args: b_mvc_object("FWFORMSTRUCT", args)
         builtins["MPFORMMODEL"] = lambda args: b_mvc_object("MPFORMMODEL", args)
         builtins["FWFORMVIEW"] = lambda args: b_mvc_object("FWFORMVIEW", args)
         builtins["FWLOADMODEL"] = b_fwloadmodel
         builtins["FWMSGRUN"] = b_fwmsgrun
+        builtins["PROCESSA"] = b_processa
+        builtins["PROCREGUA"] = b_procregua
+        builtins["INCPROC"] = b_incproc
+        builtins["FWGETAREA"] = b_getarea
+        builtins["FWRESTAREA"] = b_restarea
+        builtins["FWUUIDV4"] = b_fwuuidv4
+        builtins["ISBLIND"] = b_isblind
+        builtins["AVISO"] = b_aviso
         builtins["INDEXKEY"] = b_indexkey
         builtins["BRWLEGENDA"] = b_brwlegenda
         builtins["TESTLABALIASCALL"] = b_alias_call
@@ -2012,7 +2121,8 @@ _DEFINE_MSDIALOG = re.compile(
     r"(?P<title>.+?)\s+FROM\s+.+$",
     re.IGNORECASE,
 )
-_UI_CONTROL = re.compile(r"^\s*@")
+# "@ 10, 20 SAY ..." e controle de tela; "@Post(...)" e anotacao TLPP.
+_UI_CONTROL = re.compile(r"^\s*@(?!\s*[A-Za-z_]\w*\s*\()")
 _ACTIVATE_DIALOG = re.compile(r"^\s*ACTIVATE\s+DIALOG\b", re.IGNORECASE)
 _ACTIVATE_MSDIALOG = re.compile(r"^\s*ACTIVATE\s+MSDIALOG\b", re.IGNORECASE)
 _TMULTIGET_ASSIGN = re.compile(
@@ -2081,12 +2191,6 @@ def _replace_advpl_operators(line):
             index + 1 < len(line) and line[index + 1] == "="
         ):
             result.append(".NOT.")
-        elif (
-            char == "@"
-            and index + 1 < len(line)
-            and (line[index + 1].isalpha() or line[index + 1] == "_")
-        ):
-            pass
         else:
             result.append(char)
         index += 1
@@ -2096,7 +2200,14 @@ def _replace_advpl_operators(line):
 def _adapt_advpl_line(line):
     while re.search(r",\s*,", line):
         line = re.sub(r",\s*,", ", NIL,", line)
-    line = re.sub(r"\bIf\s*\(", "IIf(", line, flags=re.IGNORECASE)
+    # If(cond, a, b) no meio de uma expressao e a funcao IIf; no inicio da
+    # linha, "If (cond)" e o comando If.
+    line = re.sub(
+        r"\bIf\s*\(",
+        lambda match: match.group(0) if not line[:match.start()].strip() else "IIf(",
+        line,
+        flags=re.IGNORECASE,
+    )
     line = _MULTI_INDEX.sub(
         lambda match: (
             f"{match.group('array')}[{match.group('first')}]"
@@ -2254,6 +2365,8 @@ def compile_sources(source_units, fixture=None, name_profile="modern"):
                 field["nome"].upper() for field in table.get("campos", [])
                 if "nome" in field
             )
+    from rest_runtime import rest_endpoints
+    rest_endpoints(combined.functions)
     declared_privates = private_names(combined)
     user_functions = {
         function.name for function in combined.functions
@@ -2355,9 +2468,12 @@ def run_sources(
     mvc_case=None,
     state_path=None,
     preview=False,
+    api_case=None,
 ):
     if preview and (state_path is not None or mvc_case is not None):
         raise FixtureError("Preview nao aceita persistencia ou cenario MVC")
+    if api_case is not None and (preview or mvc_case is not None):
+        raise FixtureError("Cenario API nao combina com preview ou cenario MVC")
     interpreter = build_interpreter_sources(
         source_units,
         fixture=fixture,
@@ -2380,6 +2496,16 @@ def run_sources(
             raise FixtureError(f"Cenario MVC '{mvc_case}' nao encontrado na fixture")
         interpreter.mvc_case = interpreter.fixture.cenarios_mvc[mvc_case]
     interpreter.preview = preview
+    if api_case is not None:
+        from rest_runtime import run_api_case
+        if api_case not in interpreter.fixture.cenarios_api:
+            names = ", ".join(interpreter.fixture.cenarios_api) or "nenhum"
+            raise FixtureError(
+                f"Cenario API '{api_case}' nao encontrado na fixture (disponiveis: {names})"
+            )
+        result = run_api_case(interpreter, interpreter.fixture.cenarios_api[api_case])
+        _save_state(interpreter, state_path, initial_records if state_path else None)
+        return result
     try:
         result = interpreter.run(entry, args)
     except PreviewComplete:
@@ -2392,14 +2518,19 @@ def run_sources(
         if interpreter.mvc_result is None:
             raise FixtureError(f"Cenario MVC '{mvc_case}' nao foi executado: entrada nao ativou browse")
         result = interpreter.mvc_result
-    if state_path is not None:
-        final_records = {
-            alias: interpreter._aliases[alias].records
-            for alias in interpreter.fixture.tabelas
-        }
-        if final_records != initial_records:
-            save_state(state_path, final_records)
+    _save_state(interpreter, state_path, initial_records if state_path else None)
     return result
+
+
+def _save_state(interpreter, state_path, initial_records):
+    if state_path is None:
+        return
+    final_records = {
+        alias: interpreter._aliases[alias].records
+        for alias in interpreter.fixture.tabelas
+    }
+    if final_records != initial_records:
+        save_state(state_path, final_records)
 
 
 def run_file(source_path, fixture_path, entry="MAIN", args=None,

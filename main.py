@@ -5,7 +5,8 @@ from pathlib import Path
 
 from diagnostics import SourceValidationError, print_diagnostic
 from executor import (
-    CompileError, compile_source_tree, execute_file, ordered_sources, validate_file,
+    CompileError, compile_source_tree, execute_api_cases, execute_file, ordered_sources,
+    validate_file,
 )
 from fixture_runtime import FixtureError
 from interpreter import AdvPLRuntimeError
@@ -13,7 +14,7 @@ from lexer import LexError
 from naming import NameCollisionError
 from parser import ParseError
 from state_store import StateError
-from scaffold import create_mvc1
+from scaffold import create_api1, create_mvc1
 
 
 INIT_FIXTURE = """{
@@ -46,7 +47,11 @@ INIT_FIXTURE = """{
   // Resultados simulados de consultas.
   "consultas": [],
   // Cenarios MVC. Operacoes suportadas no campo "operacao": "incluir".
-  "cenariosMvc": []
+  "cenariosMvc": [],
+  // Requisicoes para rotas REST TLPP (@Get, @Post...): advplab -run X.tlpp --api-case NOME.
+  "cenariosApi": [],
+  // Respostas simuladas para chamadas FWRest (metodo, url, status, corpo).
+  "respostasHttp": []
 }
 """
 
@@ -59,8 +64,10 @@ def main(argv=None):
     action = parser.add_mutually_exclusive_group(required=True)
     action.add_argument("--mvc1", action="store_true",
                         help="gera projeto MVC tipo 1 com fonte, mock, skill e documentacao")
+    action.add_argument("--api1", action="store_true",
+                        help="gera projeto de API REST TLPP (CRUD) com cliente FWRest, mock, skill e documentacao")
     parser.add_argument("--table", metavar="ALIAS",
-                        help="tabela alvo de --mvc1 (padrao: ZA1)")
+                        help="tabela alvo de --mvc1 ou --api1 (padrao: ZA1)")
     parser.add_argument("-legendas", "--legendas", action="store_true",
                         help="adiciona legendas padrao ao projeto --mvc1")
     action.add_argument("--init", action="store_true",
@@ -88,6 +95,10 @@ def main(argv=None):
     parser.add_argument("--dry-run", action="store_true", help="mostra a ordem de compilacao sem acessar o RPO")
     parser.add_argument("--entry", help="User Function de entrada")
     parser.add_argument("--mvc-case", help="cenario MVC nomeado na fixture JSONC (somente -run)")
+    parser.add_argument("--api-case", metavar="NOME",
+                        help="requisicao de cenariosApi enviada a rota REST do fonte (somente -run)")
+    parser.add_argument("--api-all", action="store_true",
+                        help="executa todos os cenariosApi da fixture (somente -run)")
     parser.add_argument("--persist", action="store_true",
                         help="carrega e salva registros em state.json junto da fixture (somente -run)")
     parser.add_argument(
@@ -114,10 +125,10 @@ def main(argv=None):
             raise FixtureError("--arg requer -run")
         if args.arg and args.args_json is not None:
             raise FixtureError("--arg e --args-json nao podem ser usados juntos")
-        if args.table is not None and not args.mvc1:
-            raise FixtureError("--table requer --mvc1")
+        if args.table is not None and not (args.mvc1 or args.api1):
+            raise FixtureError("--table requer --mvc1 ou --api1")
         if args.mvc1:
-            if (args.fixture or args.entry or args.mvc_case or args.persist or
+            if (args.fixture or args.entry or args.mvc_case or args.api_case or args.api_all or args.persist or
                     args.args_json is not None or args.tds_config or args.tds_cli or
                     args.include or args.compile_order or args.dry_run or
                     args.name_profile != 'modern'):
@@ -130,8 +141,26 @@ def main(argv=None):
             )
             print(f"Validar: advplab -validate {source_name}")
             print(f"Testar inclusao: advplab -run {source_name} --mvc-case incluir-registro")
+        elif args.api1:
+            if (args.fixture or args.entry or args.mvc_case or args.api_case or args.api_all
+                    or args.persist or args.args_json is not None or args.tds_config
+                    or args.tds_cli or args.include or args.compile_order or args.dry_run
+                    or args.name_profile != 'modern'):
+                raise FixtureError("--api1 nao aceita opcoes de execucao ou compilacao")
+            source, client, fixture, readme = create_api1(
+                args.table if args.table is not None else 'ZA1'
+            )
+            source_name = source.relative_to(Path.cwd()).as_posix()
+            client_name = client.relative_to(Path.cwd()).as_posix()
+            print(
+                f"[OK] Criados: {source_name}, {client_name}, {fixture.name}, {readme.name}, "
+                "AGENTS.md, .gitignore e .agents/skills/monasteiro/SKILL.md"
+            )
+            print(f"Validar: advplab -validate {source_name}")
+            print(f"Testar rotas: advplab -run {source_name} --api-all")
+            print(f"Testar cliente: advplab -run {client_name}")
         elif args.init:
-            if (args.fixture or args.entry or args.mvc_case or args.persist or
+            if (args.fixture or args.entry or args.mvc_case or args.api_case or args.api_all or args.persist or
                     args.args_json is not None or args.tds_config or args.tds_cli or
                     args.include or args.compile_order or args.dry_run):
                 raise FixtureError("--init nao aceita opcoes de execucao ou compilacao")
@@ -143,7 +172,7 @@ def main(argv=None):
                 raise FixtureError(f"Arquivo ja existe: '{path}'") from exc
             print(f"[OK] Configuracao criada: {path}")
         elif args.compile_source:
-            if args.fixture or args.entry or args.mvc_case or args.persist or args.args_json:
+            if args.fixture or args.entry or args.mvc_case or args.api_case or args.api_all or args.persist or args.args_json:
                 raise CompileError("-compile nao aceita opcoes de fixture ou execucao")
             paths = ordered_sources(args.compile_source, args.compile_order)
             for index, path in enumerate(paths, start=1):
@@ -162,6 +191,8 @@ def main(argv=None):
                 raise FixtureError("opcoes de compilacao requerem -compile")
             if args.mvc_case:
                 raise FixtureError("--mvc-case requer -run")
+            if args.api_case or args.api_all:
+                raise FixtureError("--api-case/--api-all requerem -run")
             if args.persist:
                 raise FixtureError("--persist requer -run")
             function_count = validate_file(
@@ -174,8 +205,23 @@ def main(argv=None):
                 f"({function_count} funcao(oes))"
             )
         else:
-            if args.preview and (args.mvc_case or args.persist):
-                raise FixtureError("--preview nao aceita --mvc-case ou --persist")
+            if args.preview and (args.mvc_case or args.persist or args.api_case or args.api_all):
+                raise FixtureError("--preview nao aceita --mvc-case, --api-case ou --persist")
+            if args.api_case and args.api_all:
+                raise FixtureError("use --api-case NOME ou --api-all, nao os dois")
+            if (args.api_case or args.api_all) and (
+                    args.mvc_case or args.entry or args.entry_positional or args.arg
+                    or args.args_json is not None):
+                raise FixtureError(
+                    "--api-case/--api-all escolhem a funcao pela rota; "
+                    "nao informe funcao, argumentos ou --mvc-case"
+                )
+            if args.api_all:
+                if args.persist:
+                    raise FixtureError("--api-all nao aceita --persist")
+                execute_api_cases(args.source, fixture_path=args.fixture,
+                                  name_profile=args.name_profile)
+                return 0
             if args.tds_config or args.tds_cli or args.include or args.compile_order or args.dry_run:
                 raise FixtureError("opcoes de compilacao requerem -compile")
             entry_args = list(args.arg)
@@ -197,6 +243,7 @@ def main(argv=None):
                 mvc_case=args.mvc_case,
                 persist=args.persist,
                 preview=bool(args.preview),
+                api_case=args.api_case,
             )
     except (
         FixtureError,

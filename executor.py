@@ -15,6 +15,7 @@ from fixture_runtime import (
     run_source,
     run_sources,
 )
+from interpreter import AdvPLRuntimeError
 from lexer import LexError
 from parser import ParseError
 from semantic import SemanticError
@@ -117,7 +118,8 @@ def execute_source(source, fixture, entry=None, source_name="<memoria>",
 
 
 def execute_file(source_path, fixture_path=None, entry=None, args=None,
-                 name_profile="modern", mvc_case=None, persist=False, preview=False):
+                 name_profile="modern", mvc_case=None, persist=False, preview=False,
+                 api_case=None):
     source_path = Path(source_path).resolve()
     if not source_path.is_file():
         raise FixtureError(f"Fonte PRW nao encontrado: '{source_path}'")
@@ -137,6 +139,7 @@ def execute_file(source_path, fixture_path=None, entry=None, args=None,
             mvc_case=mvc_case,
             preview=preview,
             state_path=fixture_path.parent / "state.json" if persist else None,
+            api_case=api_case,
         )
     except SourceUnitError as exc:
         raise SourceValidationError(
@@ -146,6 +149,27 @@ def execute_file(source_path, fixture_path=None, entry=None, args=None,
         ) from exc
     except (ParseError, LexError, SemanticError) as exc:
         raise SourceValidationError(source_path, source, exc) from exc
+
+
+def execute_api_cases(source_path, fixture_path=None, name_profile="modern"):
+    """Roda todos os cenarios de cenariosApi, cada um com o mock original."""
+    source_path = Path(source_path).resolve()
+    resolved_fixture = Path(fixture_path).resolve() if fixture_path else discover_fixture(source_path)
+    names = list(Fixture.from_file(resolved_fixture).cenarios_api)
+    if not names:
+        raise FixtureError(f"Nenhum cenario em 'cenariosApi' de '{resolved_fixture}'")
+    failures = []
+    for name in names:
+        try:
+            execute_file(source_path, fixture_path=resolved_fixture,
+                         name_profile=name_profile, api_case=name)
+        except (FixtureError, AdvPLRuntimeError) as exc:
+            failures.append(name)
+            print(f"[API] {name}: FALHOU - {exc}")
+    print(f"[API] {len(names) - len(failures)}/{len(names)} cenario(s) aprovados")
+    if failures:
+        raise FixtureError("Cenarios API com falha: " + ", ".join(failures))
+    return len(names)
 
 
 def validate_file(source_path, fixture_path=None, name_profile="modern"):

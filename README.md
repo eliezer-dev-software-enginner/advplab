@@ -15,6 +15,8 @@ O AdvPLab usa o LivrePL como base da linguagem e acrescenta simulacoes locais de
 - Simula parametros, tabelas, funcoes, ambiente, dialogos e consultas com dados deterministas.
 - Valida identificadores, chamadas, dependencias `//usePrw`, metadados MVC e campos declarados.
 - Gera projetos MVC tipo 1 com fonte, mock, README, `.gitignore` e skill Monasteiro.
+- Testa APIs REST em TLPP (`@Get`, `@Post`, `@Put`, `@Patch`, `@Delete` com `oRest`) enviando requisicoes do mock, e clientes `FWRest` com respostas simuladas, sem rede.
+- Gera projetos de API REST (`--api1`) com rotas CRUD, cliente `FWRest`, cenarios de sucesso e erro e skill Monasteiro.
 - Mostra uma pre-visualizacao textual de browses e colunas calculadas.
 - Executa cenarios MVC locais e pode persistir registros em `state.json` quando solicitado.
 - Recompila fontes no RPO de forma opcional usando a sessao Protheus conectada no VS Code.
@@ -26,6 +28,7 @@ advplab/
 |-- fixture_runtime.py
 |-- semantic.py
 |-- executor.py
+|-- rest_runtime.py
 |-- main.py
 |-- pyproject.toml
 |-- examples/getmv.prw
@@ -181,6 +184,126 @@ Os campos `ZA4_FILIAL`, `ZA4_COD` e `ZA4_DESC` sao exemplos. Ajuste os campos do
 O `.gitignore` gerado ignora `state.json` e os artefatos binarios/metadados criados em `.vscode/.advpl/` e `.vscode/advpl/`, preservando arquivos de configuracao como `.vscode/settings.json` para decisao do projeto.
 
 Se o fonte, `mock.jsonc`, `README.md`, `AGENTS.md`, `.gitignore` ou a skill `monasteiro` ja existir no destino, o comando recusa a geracao e preserva os arquivos. Use uma pasta vazia; nao combine `--mvc1` com `--init` ou opcoes de execucao.
+
+### Criar uma API REST (`--api1`)
+
+Na pasta em que deseja criar os arquivos, execute:
+
+```bash
+advplab --api1 --table ZA4
+```
+
+Gera `Fontes/ZA4API.tlpp` com cinco rotas TLPP sobre a tabela (`GET /api/za4`,
+`GET /api/za4/:codigo`, `POST /api/za4`, `PUT /api/za4/:codigo` e
+`DELETE /api/za4/:codigo`), `Fontes/ZA4CLI.prw` com um cliente `FWRest` que consome a
+listagem, `mock.jsonc` com a tabela, oito cenarios em `cenariosApi` (sucesso, 400, 404 e
+409) e a resposta simulada do cliente em `respostasHttp`, alem de `README.md`, `AGENTS.md`,
+`.gitignore` e a skill Monasteiro. `--table` e opcional (padrao ZA1) e segue as mesmas
+regras do `--mvc1`; arquivos existentes nunca sao sobrescritos.
+
+```bash
+advplab -validate Fontes/ZA4API.tlpp
+advplab -run Fontes/ZA4API.tlpp --api-all
+advplab -run Fontes/ZA4API.tlpp --api-case incluir
+advplab -run Fontes/ZA4CLI.prw
+```
+
+Os campos `ZA4_FILIAL`, `ZA4_COD` e `ZA4_DESC`, o indice 1 e o `#Define TAM_COD` sao
+exemplos: ajuste-os ao SX3 e ao SIX reais.
+
+### Cenarios de API REST
+
+Rotas TLPP sao funcoes anotadas, como no AppServer:
+
+```advpl
+#Include "tlpp-core.th"
+#Include "tlpp-rest.th"
+
+@Get("/api/clientes/:id")
+User Function CliGet()
+    Local oParams := oRest:getPathParamsRequest()
+    Local oResp   := JsonObject():New()
+
+    oResp["id"] := oParams["id"]
+    oRest:setKeyHeaderResponse("Content-Type", "application/json")
+    oRest:setResponse(oResp:ToJson())
+Return .T.
+```
+
+Cada item de `cenariosApi` descreve uma requisicao e, opcionalmente, o que se espera dela:
+
+```jsonc
+"cenariosApi": [
+  {
+    "nome": "consultar",
+    "metodo": "GET",                       // GET, POST, PUT, PATCH ou DELETE
+    "caminho": "/api/clientes/42?campos=nome",
+    "cabecalhos": {"tenantId": "01,010001"},
+    "query": {"pagina": "1"},              // somado a query do caminho
+    "corpo": {"nome": "Ana"},              // objeto/array viram JSON; texto vai como esta
+    "esperado": {
+      "status": 200,
+      "corpo": {"id": "42"},               // confere so as chaves informadas
+      "cabecalhos": {"Content-Type": "application/json"}
+    }
+  }
+]
+```
+
+```bash
+advplab -run Fontes/Clientes.tlpp --api-case consultar
+advplab -run Fontes/Clientes.tlpp --api-all
+```
+
+O AdvPLab escolhe a funcao pela anotacao cujo verbo e caminho atendem a requisicao
+(`:id` e `{id}` viram path params), cria `oRest` com os dados do cenario, executa a funcao
+e mostra status, cabecalhos e corpo. Diferencas em `esperado` encerram com erro e listam
+cada divergencia. `esperado.corpo` como texto compara a resposta inteira; listas precisam ter
+o mesmo tamanho. `--api-all` roda todos os cenarios, cada um com o mock original, e falha se
+algum falhar. Com `--api-case NOME --persist`, as gravacoes vao para `state.json`.
+
+`oRest` segue o TDN: `getBodyRequest()` devolve o texto bruto; `getHeaderRequest()`,
+`getQueryRequest()` e `getPathParamsRequest()` devolvem `JsonObject`; `getMethodRequest()`
+devolve o verbo; `setResponse()` concatena; `setStatusCode()` troca o status (padrao 200);
+`setFault()` troca o corpo e forca 500; `setKeyHeaderResponse()` acrescenta e
+`updateKeyHeaderResponse()`/`setHeaderResponse()` substituem cabecalhos;
+`resetResponse()` limpa corpo e status e `resetMessageResponse()` limpa so o corpo. Fora de
+um cenario de API, usar `oRest` gera erro explicando como executar a rota.
+
+### Clientes `FWRest` e funcoes simuladas com JSON
+
+O AdvPLab nao acessa a rede. Cada chamada `FWRest` precisa de uma resposta em `respostasHttp`:
+
+```jsonc
+"respostasHttp": [
+  {
+    "metodo": "POST",                      // GET, POST, PUT ou DELETE
+    "url": "https://servidor:8400/rest/gap013/pedidos",
+    "status": 201,                         // ou "erro": "Connection refused"
+    "corpo": {"pedidos": [{"pedido": "000123"}]},
+    "requisicaoEsperada": {                // opcional: confere o que o fonte enviou
+      "cabecalhos": {"tenantId": "01,010001"},
+      "corpo": {"projeto_id": "P1"}
+    }
+  }
+]
+```
+
+A url e comparada com host e path (`SetPath`); a query so e comparada quando a url do mock
+tiver `?`. Como no TDN, `Get`/`Post`/`Put`/`Delete` devolvem `.T.` com HTTP 200-201
+(200-299 depois de `SetLegacySuccess(.F.)`); com `SetChkStatus(.F.)`, devolvem `.T.` sempre
+que houve resposta e `GetResult()` traz o corpo de erro. `GetHTTPCode()` devolve texto.
+Uma chamada sem resposta configurada interrompe a execucao indicando metodo e url.
+
+Em `funcoes`, um valor objeto e devolvido como `JsonObject`. A forma
+`{"retorno": valor, "referencias": {"2": valor}}` tambem grava valores nos argumentos
+passados com `@`, util para simular rotinas que devolvem status e preenchem um objeto:
+
+```jsonc
+"funcoes": [
+  {"U_UGAP013P": {"retorno": 201, "referencias": {"3": {"pedido": "000123", "situacao": "criado"}}}}
+]
+```
 
 ### `ambiente`: bloco pronto para `mock.jsonc`
 
@@ -580,7 +703,12 @@ Estes recursos passam pelo parser e pelo interpretador, portanto sua lógica é 
 - atribuições simples, `+=` e `-=`;
 - valores texto, numérico, lógico, `Nil` e arrays;
 - operadores aritméticos, relacionais e lógicos suportados pelo LivrePL;
-- estruturas `If/ElseIf/Else`, `For`, `While`, `Do While`, `Do Case` e `Begin Sequence`;
+- estruturas `If/ElseIf/Else`, `For`, `While`, `Do While`, `Do Case`, `Begin Sequence` e `Try/Catch/Finally/EndTry` (TLPP);
+- passagem por referência com `@` em funções de usuário (a alteração volta ao chamador);
+- `JsonObject` nativo do LivrePL (`FromJson`, `ToJson`, `GetNames`, `HasProperty`, `DelName`, `GetJsonText`, `GetJsonValue`), com `ValType` igual a `"J"`;
+- rotas REST TLPP anotadas (`@Get`, `@Post`, `@Put`, `@Patch`, `@Delete`) com `oRest`, executadas por `--api-case`/`--api-all`;
+- cliente `FWRest` (`New`, `SetPath`, `SetPostParams`, `SetGetParams`, `SetChkStatus`, `SetLegacySuccess`, `Get`, `Post`, `Put`, `Delete`, `GetResult`, `GetLastError`, `GetHTTPCode`) com respostas de `respostasHttp`;
+- `Processa`, `ProcRegua` e `IncProc` (o bloco é executado e o progresso vira saída `[PROGRESSO]`), `FWGetArea`/`FWRestArea`, `FWUUIDV4`, `IsBlind` (`.T.` durante cenários de API) e `Aviso` com o botão configurado em `funcoes` ou `especificidadesPrw`;
 - chamadas de função, funções estáticas, acesso a arrays e retorno de valores;
 - classes, métodos e code blocks dentro do subconjunto implementado pelo LivrePL;
 - builtins básicos do LivrePL, como `Len`, `AllTrim`, `Upper`, `Lower`, `AAdd`, `Empty`, `ValType` e `cValToChar`;
@@ -668,7 +796,9 @@ O SQL é montado e seus parâmetros são vinculados pela lógica original, mas n
 ### Limitações que permanecem
 
 - os controles `SAY`, `GET` e `BUTTON` não possuem interação visual; `dialogos` injeta o estado final esperado;
-- o marcador `@` de passagem por referência é aceito sintaticamente, mas a propagação genérica de alterações ao chamador ainda não está implementada;
+- funções nativas simuladas não aceitam argumentos `@`; a passagem por referência vale para funções de usuário e para mocks com `referencias`;
+- APIs REST: não há porta HTTP, autenticação, prefixo `/rest` do `appserver.ini`, CORS, `WSRESTFUL` (ADVPL clássico) nem `HttpGet`/`HttpPost`; o cliente usa somente `FWRest`;
+- SQL embutido (`BeginSql ... EndSql`) e `MSExecAuto` ainda não são interpretados;
 - a exportação é validada em memória e não cria um `.xls` físico;
 - `FWExecStatement` não interpreta SQL nem aplica automaticamente os filtros aos registros do fixture;
 - `DbSetOrder` usa os campos de `indices` quando configurados; sem eles, `DbSeek` usa a ordem dos campos do registro como chave de prefixo. Nao interpreta indices SX2/SIX;

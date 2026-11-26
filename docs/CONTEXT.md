@@ -82,8 +82,9 @@ IDs literais de `GetValue('SUBMODELO', 'CAMPO')` tambem sao comparados aos IDs d
 | `fixture_runtime.py` | Carrega/valida fixtures, integra o LivrePL e registra builtins simulados |
 | `semantic.py` | Valida identificadores e chamadas contra simbolos e funcoes conhecidas |
 | `executor.py` | Descobre entrada/fixture, valida e executa pelo interpretador |
-| `main.py` | CLI `advplab --init`, `advplab -run` e `-validate` |
-| `scaffold.py` | Gera projeto MVC1, README, AGENTS, `.gitignore` e a skill `monasteiro` |
+| `main.py` | CLI `advplab --init`, `--mvc1`, `--api1`, `-run` (com `--mvc-case`, `--api-case`, `--api-all`) e `-validate` |
+| `scaffold.py` | Gera projetos MVC1 e API1, README, AGENTS, `.gitignore` e a skill `monasteiro` |
+| `rest_runtime.py` | Rotas REST TLPP (anotacoes + `oRest`), `cenariosApi`, cliente `FWRest` e `respostasHttp` |
 | `pyproject.toml` | Empacotamento e comando instalavel |
 | `examples/getmv.prw` | Exemplo de codigo AdvPL real usando `GetMV` |
 | `examples/ui-headless.prw` | Exemplo executavel de dialogo e mensagens sem UI |
@@ -128,6 +129,9 @@ Mudancas novas atualizam `docs/CONTEXT.md`, `docs/DECISIONS.md`, `docs/TODO.md` 
 - `especificidadesPrw`: respostas de funcoes identificadas por fonte, nome e conteudo da chamada.
 - `dialogos`: estado final de variaveis aplicado por dialogos headless.
 - `ambiente`: valores deterministas como `CUSERLOCAL` e `TIME`.
+- `cenariosApi`: requisicoes (metodo, caminho, cabecalhos, query, corpo) enviadas as rotas anotadas por `--api-case`/`--api-all`, com `esperado` (status, corpo parcial, cabecalhos).
+- `respostasHttp`: respostas do cliente `FWRest` por metodo e url (status e corpo, ou `erro`), com `requisicaoEsperada` opcional.
+- Em `funcoes`, valores objeto viram `JsonObject`; `{"retorno": x, "referencias": {"N": y}}` grava `y` no argumento `@` de posicao N.
 - Chaves de parametros e aliases sao normalizadas para maiusculas.
 - O formato legado baseado em objetos continua aceito apenas para compatibilidade de leitura.
 
@@ -251,7 +255,7 @@ python -m unittest discover -s tests -v
 
 - Banco de dados real ou DBAccess.
 - Simulacao de AppServer, licenciamento e SmartClient. A compilacao real e opcional e delegada ao TDS-CLI oficial; ver `fase-compilacao-rpo.md`.
-- MVC completo, REST e telas do framework.
+- MVC completo e telas do framework. REST e simulado so na fronteira do fonte (`oRest`, `FWRest`); servidor HTTP, autenticacao e `appserver.ini` ficam fora.
 - Persistencia de escrita no fixture nesta fase.
 - Engenharia reversa de componentes TOTVS.
 
@@ -282,3 +286,32 @@ Sem --tds-config, -compile le ~/.totvsls/servers.json e usa tds_session.py para 
 ## Instalacao sob PEP 668 (17/11/2026)
 
 No Linux, a instalacao publica usa pipx em modo editavel para isolar LivrePL e AdvPLab do Python gerenciado pelo sistema. `python -m pip install -e .` fica restrito a uma venv ativa. O README proibe `--break-system-packages` e documenta atualizacao com `pipx install --force --editable .`.
+
+## APIs REST e gerador API1 (26/11/2026)
+
+Pedido do Eliezer: testar codigo de API (o projeto GAP013 usa REST TLPP no servidor e `FWRest`
+no cliente) e gerar codigo de API como o `--mvc1`.
+
+- Linguagem (LivrePL): anotacoes `@Verbo(...)` presas a `FunctionDecl.annotations`,
+  `Try/Catch/Finally/EndTry`, `JsonObject`, atribuicao em expressao, blocos com varias
+  expressoes que gravam nas variaveis de quem os criou, `Break` como comando, palavra
+  reservada como nome de metodo (`oDlg:End()`), `PCount`, `Encode64`/`Decode64`.
+- AdvPLab: `rest_runtime.py` localiza a rota pela anotacao e pelo caminho (`:id`/`{id}`),
+  cria `oRest` com os dados do cenario e confere `esperado`. Fora de cenario, `oRest` e um
+  objeto que explica o uso de `--api-case`. `-validate` rejeita rota duplicada, rota sem
+  caminho e anotacao em `Static Function`. `FWRest` le `respostasHttp` e falha quando
+  falta resposta. `IsBlind()` e `.T.` durante cenarios de API.
+- O adaptador de linhas deixou de apagar o `@` de passagem por referencia (o LivrePL ja
+  propaga) e so troca `If(` por `IIf(` quando o `If` nao inicia a linha.
+- Tambem entraram `Processa`/`ProcRegua`/`IncProc`, `FWGetArea`/`FWRestArea`, `FWUUIDV4`,
+  `Aviso`, e `xFilial` passou a cair no `cFilAnt` do `ambiente` antes do padrao `"01"`.
+- `--api1 [--table ZA4]` gera `Fontes/<T>API.tlpp` (GET lista, GET/PUT/DELETE por codigo,
+  POST), `Fontes/<T>CLI.prw` (cliente `FWRest`), mock com oito cenarios e uma resposta
+  HTTP, README, AGENTS, `.gitignore` e a skill Monasteiro (agora com secao de APIs).
+
+Validado com os fontes reais do GAP013 (fora deste repositorio, so em diretorio temporario):
+`UGAP013W.tlpp` passa nos quatro cenarios (sem tenant 400, JSON invalido 400, validacao 200,
+gravacao 201 com `U_UGAP013C`/`U_UGAP013P` simulados, o segundo preenchendo `@oPedido`), e
+`U_G13TExec(1)` do `PE_MA410MNU.prw` faz o POST pelo `FWRest`, confere cabecalho e corpo
+enviados e mostra a mensagem final. `UGAP013C.prw` e `UGAP013P.tlpp` continuam fora: usam
+`BeginSql` e `MSExecAuto`.

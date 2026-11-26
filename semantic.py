@@ -3,7 +3,7 @@ import re
 from naming import NamePolicy
 from parser import (
     ArrayLiteral, Assign, BlockLiteral, Call, ForLoop, Identifier, Literal,
-    MethodCall, SequenceStmt, VarDecl,
+    MethodCall, SequenceStmt, VarDecl, TryStmt, AssignExpr,
 )
 
 
@@ -26,6 +26,10 @@ def _walk(node):
         for item in node:
             yield from _walk(item)
         return
+    if isinstance(node, dict):
+        for item in node.values():
+            yield from _walk(item)
+        return
     yield node
     for value in vars(node).values():
         yield from _walk(value)
@@ -42,7 +46,9 @@ def _declared_names(callable_decl, policy):
             names.add(policy.key(node.recover_var))
         elif isinstance(node, BlockLiteral):
             names.update(policy.key(name) for name in node.params)
-        elif isinstance(node, Assign) and isinstance(node.target, Identifier):
+        elif isinstance(node, TryStmt) and node.catch_var:
+            names.add(policy.key(node.catch_var))
+        elif isinstance(node, (Assign, AssignExpr)) and isinstance(node.target, Identifier):
             # AdvPL/Clipper cria PRIVATE implicitamente em uma atribuicao.
             names.add(policy.key(node.target.name))
     return names

@@ -18,6 +18,14 @@
   (ADR-063) e comando `Default` implementado no LivrePL (26/11/2026).
 - [ ] Avaliar `GetNewPar(cParam, uPadrao)`, da mesma família de `SuperGetMV`, quando
   aparecer num caso real.
+- [x] APIs REST TLPP (`--api-case`, `--api-all`, `cenariosApi`), cliente `FWRest`
+  (`respostasHttp`), mocks com JSON e referencias e gerador `--api1` (26/11/2026, ADR-064 a 067).
+- [ ] REST ADVPL classico (`WSRESTFUL`/`WSMETHOD` com `::SetResponse`, `::GetContent`) e
+  `HttpGet`/`HttpPost`/`HttpQuote`, quando aparecerem num caso real.
+- [ ] SQL embutido (`BeginSql ... EndSql` com `%xfilial%`, `%table%`, `%notDel%`) e
+  `MSExecAuto`: bloqueiam `UGAP013C.prw` e `UGAP013P.tlpp` do GAP013.
+- [ ] Runner do DGB Knowledge Hub (`dgb-knowledge-ai/runner`): aceitar `cenario_api` em
+  `/executar` e incluir as secoes de API no guia de `/modelo-mock`.
 
 - [x] Comentar `cenariosMvc` nos JSONC de `--init` e `--mvc1`, listando `"incluir"` como unica operacao atualmente suportada (17/11/2026).
 

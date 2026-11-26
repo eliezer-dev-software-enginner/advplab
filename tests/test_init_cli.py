@@ -26,6 +26,7 @@ class InitCliTests(unittest.TestCase):
                 self.assertEqual({
                     'parametros', 'tabelas', 'funcoes', 'ambiente',
                     'dialogos', 'especificidadesPrw', 'consultas', 'cenariosMvc',
+                    'cenariosApi', 'respostasHttp',
                 }, set(Fixture.read_data(path)))
                 fixture = Fixture.from_file(path)
                 self.assertEqual('Usuario Teste', fixture.get_function_result('FwGetUserName'))
