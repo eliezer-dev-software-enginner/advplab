@@ -485,3 +485,12 @@
 - **Contexto:** Os mocks gerados nao explicavam quais valores eram validos em `cenariosMvc[].operacao`, levando a expectativa de alteracao ou exclusao ainda nao implementadas.
 - **Decisao:** `--init` passa a gerar `cenariosMvc: []` e ambos os geradores adicionam o comentario `Operacoes suportadas no campo "operacao": "incluir"`. README e skill Monasteiro repetem o limite observavel.
 - **Validacao:** Testes verificam a secao e o comentario nos dois JSONC gerados, alem da orientacao na skill distribuida.
+
+## ADR-063 — SuperGetMV sobre os parametros do fixture
+
+- **Data:** 26/11/2026
+- **Contexto:** O agente do DGB Knowledge Hub gerou `SuperGetMV("MV_ZDESC", .F., 0)` e o AdvPLab respondeu `Função 'SuperGetMV' não encontrada`; o agente trocou por `GetMV` só para conseguir testar.
+- **Decisao:** `SuperGetMV(cParam, lHelp, uPadrao, cFilial)` le a mesma secao `parametros` do `GetMV`. Sem o parametro, devolve `uPadrao` (inclusive `NIL` explicito); sem `uPadrao`, `AdvPLRuntimeError` com o nome da funcao, mantendo a decisao do `GetMV` de nao esconder fixture incompleto. `lHelp` (logico ou NIL) e `cFilial` (texto ou NIL) sao validados e ignorados: o fixture nao separa parametros por filial e o modo headless nao exibe help.
+- **Relacionado:** o comando `Default`, usado no mesmo fonte, foi implementado no LivrePL (linguagem). No AdvPLab ele segue a regra de declaracoes antes dos comandos.
+- **Validacao:** `SuperGetMVTests` em `tests/test_getmv.py` (leitura, padrao, ausencia sem padrao, argumentos invalidos, fonte `ZDESCONTO` com `Default`) e CLI com mock com e sem `MV_ZDESC`.
+

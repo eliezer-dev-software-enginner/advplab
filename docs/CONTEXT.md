@@ -121,7 +121,7 @@ Mudancas novas atualizam `docs/CONTEXT.md`, `docs/DECISIONS.md`, `docs/TODO.md` 
 }
 ```
 
-- `parametros`: lista em que cada objeto declara exatamente um parametro consultado por `GetMV`.
+- `parametros`: lista em que cada objeto declara exatamente um parametro consultado por `GetMV` e `SuperGetMV`.
 - `tabelas`: lista em que cada objeto declara exatamente um alias; o valor do alias possui `registros` e pode receber metadados.
 - `funcoes`: respostas configuradas para chamadas externas em modo headless.
 - `consultas`: conjuntos de registros devolvidos por consultas simuladas, indexados pela funcao de entrada.

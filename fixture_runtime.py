@@ -462,13 +462,13 @@ class Fixture:
             normalized[key] = values
         return normalized
 
-    def get_parameter(self, name, default=_MISSING):
+    def get_parameter(self, name, default=_MISSING, function="GetMV"):
         key = str(name).upper()
         if key not in self.parametros:
             if default is not _MISSING:
                 return default
             raise AdvPLRuntimeError(
-                f"GetMV: parametro '{name}' nao encontrado no fixture"
+                f"{function}: parametro '{name}' nao encontrado no fixture"
             )
         return self.parametros[key]
 
@@ -1241,6 +1241,21 @@ class FixtureInterpreter(Interpreter):
             default = args[2] if len(args) == 3 else _MISSING
             return self.fixture.get_parameter(args[0], default=default)
 
+        def b_supergetmv(args):
+            # SuperGetMV(cParametro, lHelp, xPadrao, cFilial): sem o parametro no fixture,
+            # devolve xPadrao; sem xPadrao, erro (mesma decisao do GetMV). lHelp e cFilial
+            # sao aceitos e ignorados: o fixture nao separa parametros por filial.
+            if not 1 <= len(args) <= 4:
+                raise AdvPLRuntimeError("SuperGetMV espera de 1 a 4 argumentos")
+            if not isinstance(args[0], str):
+                raise AdvPLRuntimeError("SuperGetMV espera o nome do parametro como texto")
+            if len(args) >= 2 and args[1] is not None and not isinstance(args[1], bool):
+                raise AdvPLRuntimeError("SuperGetMV espera lHelp logico")
+            if len(args) == 4 and args[3] is not None and not isinstance(args[3], str):
+                raise AdvPLRuntimeError("SuperGetMV espera a filial como texto")
+            default = args[2] if len(args) >= 3 else _MISSING
+            return self.fixture.get_parameter(args[0], default=default, function="SuperGetMV")
+
         def b_chkfile(args):
             require_count("ChkFile", args, 1)
             return str(args[0]).upper() in self._aliases
@@ -1905,6 +1920,7 @@ class FixtureInterpreter(Interpreter):
             return 0
 
         builtins["GETMV"] = b_getmv
+        builtins["SUPERGETMV"] = b_supergetmv
         builtins["CHKFILE"] = b_chkfile
         builtins["TESTLABCONTAINS"] = b_contains
         builtins["TMAILMANAGER"] = b_tmail_manager

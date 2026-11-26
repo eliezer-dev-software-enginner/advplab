@@ -18,6 +18,42 @@ from fixture_runtime import (
 )
 
 
+class SuperGetMVTests(unittest.TestCase):
+    FIXTURE = {"parametros": [{"MV_ZDESC": 10}, {"MV_ZTEXTO": "abc"}]}
+
+    def run_main(self, expression):
+        return run_source(f"Function Main()\nReturn {expression}", fixture=Fixture.from_dict(self.FIXTURE))
+
+    def test_reads_parameter_from_fixture(self):
+        self.assertEqual(10, self.run_main('SuperGetMV("MV_ZDESC", .F., 0)'))
+        self.assertEqual("abc", self.run_main('SuperGetMV("mv_ztexto")'))
+
+    def test_missing_parameter_returns_default(self):
+        self.assertEqual(0, self.run_main('SuperGetMV("MV_NAOTEM", .F., 0)'))
+        self.assertEqual("x", self.run_main('SuperGetMV("MV_NAOTEM", , "x", "01")'))
+
+    def test_missing_parameter_without_default_fails(self):
+        with self.assertRaisesRegex(AdvPLRuntimeError, "SuperGetMV: parametro 'MV_NAOTEM' nao encontrado"):
+            self.run_main('SuperGetMV("MV_NAOTEM", .F.)')
+
+    def test_invalid_arguments_fail(self):
+        with self.assertRaisesRegex(AdvPLRuntimeError, "nome do parametro como texto"):
+            self.run_main("SuperGetMV(10)")
+        with self.assertRaisesRegex(AdvPLRuntimeError, "lHelp logico"):
+            self.run_main('SuperGetMV("MV_ZDESC", "sim")')
+
+    def test_default_command_with_supergetmv(self):
+        source = (
+            "User Function ZDESCONTO(nValor)\n"
+            "    Local nPerc := SuperGetMV(\"MV_ZDESC\", .F., 0)\n"
+            "    Default nValor := 0\n"
+            "Return Round(nValor - (nValor * nPerc / 100), 2)\n"
+        )
+        fixture = Fixture.from_dict(self.FIXTURE)
+        self.assertEqual(180, run_source(source, fixture=fixture, entry="ZDESCONTO", args=[200]))
+        self.assertEqual(0, run_source(source, fixture=fixture, entry="ZDESCONTO"))
+
+
 class GetMVTests(unittest.TestCase):
     def test_example_runs_end_to_end(self):
         output = io.StringIO()

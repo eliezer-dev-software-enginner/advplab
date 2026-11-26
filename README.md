@@ -594,6 +594,8 @@ Estes recursos passam pelo parser e pelo interpretador, portanto sua lógica é 
 - descoberta e execucao recursiva de dependencias locais declaradas com `//usePrw('arquivo.prw')`;
 - simulacao sem rede de `TMailManager`, `TMailMessage` e `Send()`;
 - `GetMV(cParam)` em modo estrito e `GetMV(cParam, lHelp, uDefault)` com valor padrão;
+- `SuperGetMV(cParam, lHelp, uPadrao, cFilial)`: lê o mesmo `parametros` do fixture e devolve `uPadrao` quando o parâmetro não existe; sem padrão, erro como no `GetMV`. `lHelp` e `cFilial` são aceitos e ignorados;
+- comando `Default` (do LivrePL), depois das declarações `Local`;
 - execução integral dos casos isolados `U_SolMailCfg()` e `TextoHtml()` usados nos testes.
 
 ### NOTIFSOL.prw interpretado integralmente
