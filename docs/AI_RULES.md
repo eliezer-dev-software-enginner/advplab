@@ -21,7 +21,7 @@ Depois da leitura, informar em poucas linhas o estado atual e a proxima acao.
 ## 2. Limites do projeto
 
 - O AdvPL TestLab e um projeto separado que depende do LivrePL local.
-- Nao alterar o repositorio `livrePL` durante tarefas deste projeto sem autorizacao explicita.
+- Alteracoes no `livrePL` estao autorizadas quando a mudanca pertence a linguagem (autorizacao do usuario em 26/11/2026); faca-as no repositorio do LivrePL, com os testes e a documentacao dele, sem duplicar a implementacao aqui.
 - Nao tentar reimplementar todo o Protheus.
 - Banco real, AppServer, licenca, SmartClient, MVC completo, REST e engenharia reversa de binarios TOTVS permanecem fora do escopo.
 - Implementar recursos de framework apenas quando houver caso de teste concreto.
@@ -72,7 +72,7 @@ Para toda mudanca de comportamento:
 
 ## 7. Git
 
-- Nunca executar `git push` sem autorizacao explicita do usuario.
+- Commit e `git push` estao liberados a qualquer dia e horario (autorizacao permanente do usuario em 26/11/2026), depois de a suite de testes passar e de conferir repositorio, remoto e branch. Nao enviar mudanca com teste falhando.
 - Ao finalizar uma tarefa que altere arquivos, fazer commit das alteracoes da tarefa apos a validacao, sem aguardar um novo pedido de commit.
 - Em tarefas apenas de leitura ou resposta, sem alteracoes de arquivos, nao criar commit vazio.
 - Antes do commit, revisar `git status`, `git diff` e, quando existir historico, `git log --oneline -10`.
