@@ -155,7 +155,24 @@ Abra o terminal na pasta do seu projeto AdvPL e execute:
 advplab --init
 ```
 
-O comando cria `mock.jsonc` na pasta atual com comentarios e as sete secoes basicas. O arquivo ja traz valores locais de exemplo para `FwGetUserName`, `DDATABASE`, `TIME` e `CUSERLOCAL`; ajuste-os ao cenario testado. Esses valores sao deterministas e nao consultam o usuario, relogio ou diretorio do Protheus real. Preencha os demais dados simulados usados pelos seus fontes e execute:
+O comando cria `mock.jsonc` na pasta atual com todas as secoes comentadas. Quando a pasta (ou suas subpastas) tem fontes `.prw`, `.prx` ou `.tlpp`, o `--init` le esses fontes e ja preenche o mock com o que eles usam:
+
+| Secao | O que entra |
+|---|---|
+| `parametros` | cada `GetMV`/`SuperGetMV`/`GetNewPar`, com o valor padrao do fonte quando ele e literal |
+| `tabelas` | cada alias usado (`SC5->`, `xFilial("SC5")`, `RetSqlName`, `DbSelectArea`, `%table:%`, `TamSX3("C5_NUM")`), com os campos lidos, o campo de filial e um registro modelo |
+| `funcoes` | funcoes chamadas que nao estao nos fontes carregados nem no AdvPLab, como `MSExecAuto` ou um `U_` de outro arquivo sem `//usePrw`; argumentos passados com `@` viram `referencias`; `Aviso` recebe o botao 1 |
+| `ambiente` | `cEmpAnt`, `cFilAnt`, `dDataBase` e as variaveis publicas lidas (`ParamIXB`, `Inclui`, `Altera`, `aRotina`, `__cUserId`, `MV_PAR01`...) |
+| `dialogos` | cada `DEFINE MSDIALOG`, com as variaveis de `MSGET`/`COMBOBOX`/`CHECKBOX` e a do botao de confirmar |
+| `especificidadesPrw` | cada `MsgYesNo` com texto literal, respondendo `.T.` |
+| `cenariosApi` | uma requisicao por rota `@Get`/`@Post`/... (`:id` vira `1`) |
+| `respostasHttp` | cada `FWRest():New(url)` com `SetPath` e verbo usados |
+
+```text
+[OK] Lidos 7 fonte(s): 0 parametro(s), 9 tabela(s), 17 funcao(oes) sem simulacao, 1 dialogo(s), 2 rota(s) REST, 1 chamada(s) FWRest
+```
+
+A leitura e textual e tambem funciona em fontes que o AdvPLab ainda nao executa. Os valores sao modelos (texto vazio, zero, `null`): o mock valida os fontes de imediato, mas ajuste os dados ao caso testado. Comentarios no arquivo dizem de onde veio cada item. Sem fontes na pasta, o mock vem com as secoes vazias e valores locais de exemplo para `FwGetUserName`, `DDATABASE`, `TIME` e `CUSERLOCAL`. Esses valores sao deterministas e nao consultam o usuario, relogio ou diretorio do Protheus real. Pastas ocultas, `.venv`, `node_modules`, `build` e `dist` sao ignoradas. Depois, execute:
 
 ```powershell
 advplab -run rotina.prw

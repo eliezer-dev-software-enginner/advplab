@@ -83,6 +83,7 @@ IDs literais de `GetValue('SUBMODELO', 'CAMPO')` tambem sao comparados aos IDs d
 | `semantic.py` | Valida identificadores e chamadas contra simbolos e funcoes conhecidas |
 | `executor.py` | Descobre entrada/fixture, valida e executa pelo interpretador |
 | `main.py` | CLI `advplab --init`, `--mvc1`, `--api`, `-run` (com `--mvc-case`, `--api-case`, `--api-all`) e `-validate` |
+| `mock_scan.py` | Le os fontes da pasta e monta o `mock.jsonc` do `--init` ja preenchido |
 | `scaffold.py` | Gera projetos MVC1 e de API, README, AGENTS, `.gitignore` e a skill `monasteiro` |
 | `rest_runtime.py` | Rotas REST TLPP (anotacoes + `oRest`), `cenariosApi`, cliente `FWRest` e `respostasHttp` |
 | `pyproject.toml` | Empacotamento e comando instalavel |
@@ -319,3 +320,12 @@ enviados e mostra a mensagem final. Os pontos de entrada `PE_M410PVNF.prw` e
 `SC5`/`SC9`: devolvem `.F.` com o bloqueio fiscal e `.T.` com a aprovacao.
 `UGAP013F.prw` depende de `TCGenQry`. `UGAP013C.prw` e `UGAP013P.tlpp` continuam fora: usam
 `BeginSql` e `MSExecAuto`.
+
+## `--init` preenchido a partir dos fontes (26/11/2026)
+
+`advplab --init` le os `.prw`/`.prx`/`.tlpp` da pasta e subpastas (`mock_scan.py`) e grava
+o mock com parametros, tabelas (campos lidos, campo de filial e um registro modelo),
+funcoes que faltam (com `referencias` para argumentos `@`), ambiente, dialogos,
+`MsgYesNo`, cenarios de API e respostas `FWRest`, com comentarios de origem. Sem fontes,
+o modelo continua o de antes. A leitura e textual. Com o mock gerado e sem ajuste, cinco dos sete
+fontes do GAP013 validam e executam. Ver ADR-068.

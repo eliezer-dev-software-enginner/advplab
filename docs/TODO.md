@@ -28,6 +28,10 @@
   `/executar` e secoes de API no guia de `/modelo-mock` (26/11/2026).
 - [x] `ALIAS->(FWGetArea())` e `ALIAS->(FWRestArea(a))`, usados pelos pontos de entrada
   `M410PVNF` e `M460MARK` do GAP013 (26/11/2026).
+- [x] `--init` le os fontes da pasta e preenche o mock (parametros, tabelas e campos, funcoes
+  externas, ambiente, dialogos, MsgYesNo, rotas REST e FWRest) (26/11/2026, ADR-068).
+- [ ] Runner do DGB Knowledge Hub: `/modelo-mock` montar o mock a partir dos arquivos
+  enviados (o leitor do `--init`), para o agente partir dele.
 - [ ] `TCGenQry` (`DbUseArea(..., TCGenQry(,,cQuery), ...)`): bloqueia `UGAP013F.prw` do GAP013.
 - [ ] `Alias()` sem argumento, para devolver o alias corrente.
 

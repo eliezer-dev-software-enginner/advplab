@@ -524,3 +524,12 @@
 - **Decisao:** `--api [--table ALIAS]` gera uma API REST TLPP com CRUD da tabela (GET lista, GET/PUT/DELETE por codigo, POST) com respostas JSON e erros 400/404/409, um cliente `FWRest` e um mock com oito cenarios e uma resposta HTTP. Reaproveita AGENTS, `.gitignore` e a skill Monasteiro, que ganhou a secao de APIs. Mesmas regras do `--mvc1`: sem sobrescrever, sem opcoes de execucao, remocao do que foi criado em falha.
 - **Nome:** a opcao nasceu como `--api1`; no mesmo dia o Eliezer pediu o nome `--api`, que ficou como o unico aceito.
 - **Validacao:** projeto gerado valida (11 funcoes), passa 8/8 cenarios com `--api-all`, o cliente devolve 1 registro e a persistencia encadeia inclusao e listagem.
+
+## ADR-068 — `--init` preenche o mock a partir dos fontes da pasta
+
+- **Data:** 26/11/2026
+- **Contexto:** O `--init` criava um modelo fixo com as secoes vazias. O Eliezer pediu que o mock gerado venha com o maximo de dados por padrao. No GAP013, montar o mock a mao exigiu localizar tabelas, campos, `U_` de outros arquivos, `PARAMIXB`, dialogos e chamadas `FWRest`.
+- **Decisao:** `mock_scan.py` le os fontes da pasta e subpastas (ate 500, sem pastas ocultas, `.venv`, `node_modules`, `build` e `dist`) e o `--init` grava um mock com parametros, tabelas, campos e registro modelo, funcoes que faltam, ambiente, dialogos, `MsgYesNo`, cenarios de API e respostas HTTP. Sem fontes, o modelo antigo continua igual.
+- **Leitura textual:** expressoes regulares sobre o fonte sem comentarios, nao o parser do LivrePL, para tambem cobrir fontes que o AdvPLab ainda nao interpreta (BeginSql, MSExecAuto). Uma funcao so e listada se nao estiver nos fontes carregados com aquele fonte (ele e o grafo `//usePrw`) nem nos builtins do AdvPLab, comparados diretamente com o runtime. Funcoes chamadas dentro de `ALIAS->(...)`, que o AdvPLab simula nesse contexto, ficam de fora.
+- **Valores modelo:** texto vazio, zero para campos de quantidade e valor, `null` para retornos, `.T.` para `MsgYesNo` e para o botao de confirmar. Assim o mock valida e executa os fontes de imediato, e os comentarios indicam o que ajustar. Tipos de campo sao estimados pelo nome (`N` ou `C`).
+- **Validacao:** com o mock gerado e sem ajuste, cinco dos sete fontes do GAP013 validam (os outros dois param em `BeginSql`), os dois cenarios de API e os pontos de entrada executam, e `G13TExec(1)` faz o POST simulado. O mock gerado carrega nas 31 pastas de fontes do workspace. Tres testes em `tests/test_mock_scan.py`.

@@ -56,6 +56,18 @@ INIT_FIXTURE = """{
 """
 
 
+def init_mock(root):
+    """mock.jsonc do --init: preenchido com o que os fontes da pasta usam ou, sem
+    fontes, o modelo com as secoes vazias."""
+    from fixture_runtime import Fixture, FixtureInterpreter
+    from mock_scan import build_mock
+    from parser import Program
+
+    builtins = FixtureInterpreter(Program([], [], []), fixture=Fixture()).builtins
+    content, scan = build_mock(root, builtins)
+    return (content, scan) if content is not None else (INIT_FIXTURE, None)
+
+
 def main(argv=None):
     parser = argparse.ArgumentParser(
         prog="advplab",
@@ -71,7 +83,7 @@ def main(argv=None):
     parser.add_argument("-legendas", "--legendas", action="store_true",
                         help="adiciona legendas padrao ao projeto --mvc1")
     action.add_argument("--init", action="store_true",
-                        help="cria mock.jsonc no diretorio atual sem sobrescrever")
+                        help="cria mock.jsonc no diretorio atual sem sobrescrever, preenchido com o que os fontes da pasta usam")
     action.add_argument("--preview", metavar="ARQUIVO.PRW",
                         help="pre-visualiza o primeiro browse no terminal usando o mock")
     action.add_argument("-run", "--run", dest="source", metavar="ARQUIVO.PRW")
@@ -165,12 +177,22 @@ def main(argv=None):
                     args.include or args.compile_order or args.dry_run):
                 raise FixtureError("--init nao aceita opcoes de execucao ou compilacao")
             path = Path.cwd() / "mock.jsonc"
+            if path.exists():
+                raise FixtureError(f"Arquivo ja existe: '{path}'")
+            content, scan = init_mock(Path.cwd())
             try:
                 with path.open("x", encoding="utf-8") as config:
-                    config.write(INIT_FIXTURE)
+                    config.write(content)
             except FileExistsError as exc:
                 raise FixtureError(f"Arquivo ja existe: '{path}'") from exc
             print(f"[OK] Configuracao criada: {path}")
+            if scan is not None:
+                print(
+                    f"[OK] Lidos {len(scan.sources)} fonte(s): {len(scan.parameters)} parametro(s), "
+                    f"{len(scan.tables)} tabela(s), {len(scan.calls)} funcao(oes) sem simulacao, "
+                    f"{len(scan.dialogs)} dialogo(s), {len(scan.routes)} rota(s) REST, "
+                    f"{len(scan.http)} chamada(s) FWRest"
+                )
         elif args.compile_source:
             if args.fixture or args.entry or args.mvc_case or args.api_case or args.api_all or args.persist or args.args_json:
                 raise CompileError("-compile nao aceita opcoes de fixture ou execucao")
