@@ -49,8 +49,8 @@
 - [x] Tela `NFCOMA01` roteirizada: objetos de tela headless com `acoes` no dialogo, `FOpen`/
   `FSeek`/`FRead`, `FWAlert*`, `FindFunction`, constantes de `FileIO.ch` e `CONTROL_ALIGN_*`
   (02/12/2026, ADR-079). No LivrePL: `IIf` em curto-circuito e `PCount` em blocos.
-- [ ] Conferir os valores de `CONTROL_ALIGN_*` com os includes da TOTVS (os do pacote 12.1.2410
-  vem compactados) e declarar as cores `CLR_*` (`UPDCFREC`).
+- [x] `CONTROL_ALIGN_*`, `CLR_*` e o layout de 24 posicoes do `FWLoadSM0` conferidos nos
+  includes da TOTVS (`prconst.ch`, `colors.ch`, `fwcommand.ch`) (02/12/2026, ADR-080).
 - [ ] `--init`: `DT_DESCFOR` sai numerico porque `_NUMERIC_FIELD` trata `DESC*` como desconto.
 - [ ] Projeto Registro de Reclamacao: macro `&(...)` (`CFTESP04`), array com elemento vazio
   no `TWBrowse():New` (`CFTESP01`) e "Chamada invalida" no `CFTESP05`.

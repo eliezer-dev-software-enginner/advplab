@@ -907,9 +907,8 @@ class FixtureInterpreter(Interpreter):
         self.globals["CUSERLOCAL"] = self.fixture.get_environment(
             "CUSERLOCAL", default="."
         )
-        # Constantes de include usadas sem #define no fonte. FileIO.ch: valores classicos do
-        # Clipper (FOpen/FSeek). CONTROL_ALIGN_*: nao conferidos com os includes da TOTVS;
-        # sem interface, so precisam existir e ser distintos.
+        # Constantes de include usadas sem #define no fonte, com os valores dos includes da
+        # TOTVS: fileio.ch (FO_*, FS_*), prconst.ch (CONTROL_ALIGN_*) e colors.ch (CLR_*).
         self.globals.update({
             "FO_READ": 0, "FO_WRITE": 1, "FO_READWRITE": 2, "FO_COMPAT": 0,
             "FO_EXCLUSIVE": 16, "FO_DENYWRITE": 32, "FO_DENYREAD": 48, "FO_DENYNONE": 64,
@@ -917,6 +916,11 @@ class FixtureInterpreter(Interpreter):
             "CONTROL_ALIGN_NONE": 0, "CONTROL_ALIGN_LEFT": 1, "CONTROL_ALIGN_RIGHT": 2,
             "CONTROL_ALIGN_TOP": 3, "CONTROL_ALIGN_BOTTOM": 4, "CONTROL_ALIGN_ALLCLIENT": 5,
             "CONTROL_ALIGN_CENTER": 6,
+            "CLR_BLACK": 0, "CLR_BLUE": 8388608, "CLR_GREEN": 32768, "CLR_CYAN": 8421376,
+            "CLR_RED": 128, "CLR_MAGENTA": 8388736, "CLR_BROWN": 32896, "CLR_HGRAY": 12632256,
+            "CLR_LIGHTGRAY": 12632256, "CLR_GRAY": 8421504, "CLR_HBLUE": 16711680,
+            "CLR_HGREEN": 65280, "CLR_HCYAN": 16776960, "CLR_HRED": 255,
+            "CLR_HMAGENTA": 16711935, "CLR_YELLOW": 65535, "CLR_WHITE": 16777215,
         })
         self.globals["DDATABASE"] = AdvPLDate.from_iso(self.fixture.get_environment(
             "DDATABASE", default="2026-09-22"
@@ -2696,17 +2700,20 @@ class FixtureInterpreter(Interpreter):
 
         builtins["FINDFUNCTION"] = b_findfunction
         def b_fwloadsm0(args):
-            # Uma linha por registro da SM0 do mock, no layout de FWLoadSM0: preenche
-            # 1 grupo (M0_CODIGO), 2 filial (M0_CODFIL) e 18 CNPJ (M0_CGC). As demais
-            # posicoes ficam vazias: gestao de empresas nao e simulada.
+            # Uma linha por registro da SM0 do mock, com as 24 posicoes de fwcommand.ch
+            # (SM0_SIZEARRAY): 1 SM0_GRPEMP (M0_CODIGO), 2 SM0_CODFIL (M0_CODFIL), 6 SM0_NOME
+            # (M0_NOME), 7 SM0_NOMRED (M0_FILIAL), 12 SM0_RECNO, 17 SM0_NOMECOM (M0_NOMECOM) e
+            # 18 SM0_CGC (M0_CGC). Gestao de empresas, leiautes e acesso do usuario nao sao
+            # simulados: as demais posicoes ficam vazias.
             table = self.fixture.tabelas.get("SM0", {})
             records = table.get("registros", []) if isinstance(table, dict) else table
             rows = []
-            for record in records:
-                row = [""] * 22
-                row[0] = record.get("M0_CODIGO", "")
-                row[1] = record.get("M0_CODFIL", "")
-                row[17] = record.get("M0_CGC", "")
+            for recno, record in enumerate(records, start=1):
+                row = [""] * 24
+                for position, field in ((1, "M0_CODIGO"), (2, "M0_CODFIL"), (6, "M0_NOME"),
+                                        (7, "M0_FILIAL"), (17, "M0_NOMECOM"), (18, "M0_CGC")):
+                    row[position - 1] = record.get(field, "")
+                row[11] = recno
                 rows.append(row)
             return rows
 

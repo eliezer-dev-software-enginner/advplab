@@ -633,8 +633,24 @@
   usam o sistema de arquivos em memoria do ADR-078; `FRead` grava `@cBuffer`. `FileIO.ch` usa
   os valores classicos do Clipper; `CONTROL_ALIGN_*` recebeu numeros sequenciais nao
   conferidos, porque os includes do pacote da TOTVS estao compactados e abri-los seria
-  engenharia reversa (fora do escopo, `AI_RULES.md`). O `--init` passou a ler mensagens de
+  engenharia reversa (fora do escopo, `AI_RULES.md`); conferidos depois no ADR-080. O `--init`
+passou a ler mensagens de
   `MsgYesNo` com `+ CRLF +`.
 - **Validacao:** `tests/test_ui_objects.py` (3); a `NFCOMA01` original rodou com arquivos nas tres
   pastas: log e XML no memo, reprocessamento chamando o `U_UHGJOB01` e grades atualizadas.
+
+## ADR-080 — Constantes conferidas nos includes da TOTVS
+
+- **Data:** 02/12/2026
+- **Contexto:** O ADR-079 deixou `CONTROL_ALIGN_*` com valores nao conferidos, porque os
+  includes da TOTVS vem compactados (cabecalho `#zip` e fluxo zlib). O Eliezer autorizou a
+  leitura desses includes.
+- **Decisao:** Valores conferidos nos includes do workspace: `fileio.ch` confirma os `FO_*`/
+  `FS_*` ja usados; `prconst.ch` confirma `CONTROL_ALIGN_NONE` 0 a `CENTER` 6; `colors.ch` da
+  as cores `CLR_*`, agora declaradas. `fwcommand.ch` mostrou que o `FWLoadSM0` tem 24 posicoes
+  (`SM0_SIZEARRAY`), nao 22; a simulacao passou a 24 e preenche tambem nome, nome reduzido,
+  recno e nome comercial. Os includes foram lidos em memoria; nenhuma copia descompactada
+  entra no repositorio.
+- **Validacao:** `tests/test_files_and_xml.py` confere tamanho e posicoes do `FWLoadSM0` e as
+  constantes.
 

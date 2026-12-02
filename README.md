@@ -861,11 +861,13 @@ declarados em `arquivos`. Caminhos aceitam `\` ou `/` e nao diferenciam maiuscul
   repetidos viram array, e cada no tem `:TEXT`, `:REALNAME` e `:TYPE` (`NOD` ou `ATT`). O
   prefixo de namespace e descartado. XML invalido devolve Nil e preenche `cErro`.
   `XmlChildEx(oNo, "_DET")` devolve o filho ou Nil.
-- `FWLoadSM0()` monta uma linha por registro da `SM0` do mock: posicao 1 `M0_CODIGO`, 2
-  `M0_CODFIL` e 18 `M0_CGC`; as demais ficam vazias. `FWxFilial` e `FWTamSX3` equivalem a
+- `FWLoadSM0()` monta uma linha por registro da `SM0` do mock, com as 24 posicoes do
+  `fwcommand.ch`: 1 `M0_CODIGO`, 2 `M0_CODFIL`, 6 `M0_NOME`, 7 `M0_FILIAL`, 12 recno, 17
+  `M0_NOMECOM` e 18 `M0_CGC`; as demais ficam vazias. `FWxFilial` e `FWTamSX3` equivalem a
   `xFilial` e `TamSX3`.
-- Constantes de `FileIO.ch` (`FO_READ`, `FO_SHARED`, `FS_SET`, `FS_END`...) e `CONTROL_ALIGN_*`
-  ja existem sem `#define`.
+- Constantes de `fileio.ch` (`FO_READ`, `FO_SHARED`, `FS_SET`, `FS_END`...), `prconst.ch`
+  (`CONTROL_ALIGN_*`) e `colors.ch` (`CLR_BLACK`, `CLR_HRED`...) ja existem sem `#define`, com os
+  valores dos includes da TOTVS.
 
 ### Telas com objetos
 

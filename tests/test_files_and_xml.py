@@ -55,7 +55,9 @@ Return
 SM0FONTE = '''#Include "TOTVS.CH"
 User Function ZSM0()
     Local aSM0 := FWLoadSM0()
-    ConOut("sm0: " + cValToChar(Len(aSM0)) + " " + aSM0[2][1] + "/" + aSM0[2][2] + " " + aSM0[2][18])
+    ConOut("sm0: " + cValToChar(Len(aSM0)) + " " + aSM0[2][1] + "/" + aSM0[2][2] + " " + aSM0[2][18] + ;
+           " tam " + cValToChar(Len(aSM0[2])) + " recno " + cValToChar(aSM0[2][12]) + " " + aSM0[2][6])
+    ConOut("const: " + cValToChar(CONTROL_ALIGN_ALLCLIENT) + " " + cValToChar(CLR_HRED) + " " + cValToChar(FO_SHARED))
     ConOut("fw: " + FWxFilial("SA2") + " " + cValToChar(FWTamSX3("A2_CGC")[1]))
 Return
 '''
@@ -111,13 +113,14 @@ class FilesAndXmlTests(unittest.TestCase):
     def test_fwloadsm0_fwxfilial_and_fwtamsx3(self):
         self.write("ZSM0.prw", SM0FONTE, {"tabelas": [
             {"SM0": {"registros": [{"M0_CODIGO": "01", "M0_CODFIL": "01", "M0_CGC": "111"},
-                                   {"M0_CODIGO": "01", "M0_CODFIL": "02", "M0_CGC": "222"}]}},
+                                   {"M0_CODIGO": "01", "M0_CODFIL": "02", "M0_CGC": "222", "M0_NOME": "Matriz"}]}},
             {"SA2": {"campos": [{"nome": "A2_FILIAL", "tipo": "C", "tamanho": 2},
                                 {"nome": "A2_CGC", "tipo": "C", "tamanho": 14}], "registros": []}},
         ], "ambiente": [{"CFILANT": "01"}]})
         code, output = self.run_cli("-run", "ZSM0.prw")
         self.assertEqual(0, code, output)
-        self.assertIn("sm0: 2 01/02 222", output)
+        self.assertIn("sm0: 2 01/02 222 tam 24 recno 2 Matriz", output)
+        self.assertIn("const: 5 255 64", output)
         self.assertIn("fw: 01 14", output)
 
     def test_invalid_entries_are_fixture_errors(self):
