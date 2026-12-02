@@ -644,7 +644,7 @@ passou a ler mensagens de
 - **Data:** 02/12/2026
 - **Contexto:** O ADR-079 deixou `CONTROL_ALIGN_*` com valores nao conferidos, porque os
   includes da TOTVS vem compactados (cabecalho `#zip` e fluxo zlib). O Eliezer autorizou a
-  leitura desses includes.
+  leitura desses includes, registrada como excecao em `AI_RULES.md`.
 - **Decisao:** Valores conferidos nos includes do workspace: `fileio.ch` confirma os `FO_*`/
   `FS_*` ja usados; `prconst.ch` confirma `CONTROL_ALIGN_NONE` 0 a `CENTER` 6; `colors.ch` da
   as cores `CLR_*`, agora declaradas. `fwcommand.ch` mostrou que o `FWLoadSM0` tem 24 posicoes

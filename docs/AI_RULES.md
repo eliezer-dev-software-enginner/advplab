@@ -24,6 +24,7 @@ Depois da leitura, informar em poucas linhas o estado atual e a proxima acao.
 - Alteracoes no `livrePL` estao autorizadas quando a mudanca pertence a linguagem (autorizacao do usuario em 26/11/2026); faca-as no repositorio do LivrePL, com os testes e a documentacao dele, sem duplicar a implementacao aqui.
 - Nao tentar reimplementar todo o Protheus.
 - Banco real, AppServer, licenca, SmartClient, MVC completo, REST e engenharia reversa de binarios TOTVS permanecem fora do escopo.
+- Excecao autorizada pelo usuario (02/12/2026): os includes da TOTVS (`.ch`/`.th`), inclusive os compactados (cabecalho `#zip` + zlib), podem ser lidos para conferir constantes, layouts e comandos que o AdvPLab simula. Leia em memoria, cite o include na documentacao (ex.: `prconst.ch`) e nao versione copias descompactadas nem trechos extensos. RPO, AppServer e demais binarios continuam fora do escopo.
 - Implementar recursos de framework apenas quando houver caso de teste concreto.
 - Alterar lexer/parser somente quando uma sintaxe real exigir; builtins e runtime simulado devem permanecer na camada do TestLab sempre que possivel.
 
