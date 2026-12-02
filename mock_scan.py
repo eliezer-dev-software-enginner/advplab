@@ -51,7 +51,7 @@ _FIELDPOS = re.compile(
     r"\b([A-Za-z][A-Za-z0-9]{2})->\(\s*(?:FieldPos|FieldGet\s*\(\s*FieldPos)\s*\(\s*[\"']([A-Za-z][A-Za-z0-9]{1,2}_\w+)",
     re.I)
 _FIELD_LITERAL = re.compile(
-    r"\b(?:TamSX3|GetSX3Cache|FWX3Titulo|X3Titulo|FieldPos|GetSX3)\s*\(\s*[\"']([A-Za-z][A-Za-z0-9]{1,2})_(\w+)[\"']",
+    r"\b(?:TamSX3|FWTamSX3|GetSX3Cache|FWX3Titulo|X3Titulo|FieldPos|GetSX3)\s*\(\s*[\"']([A-Za-z][A-Za-z0-9]{1,2})_(\w+)[\"']",
     re.I)
 _SQL_FIELD = re.compile(r"\b([A-Z][A-Z0-9]{2})\.([A-Z][A-Z0-9]{1,2}_\w+)")
 _ALIAS_LITERAL = re.compile(
@@ -524,7 +524,10 @@ def render_mock(scan):
              "Requisicoes para as rotas REST dos fontes: advplab -run X.tlpp --api-case NOME (ou --api-all).",
              route_items)
     _section(lines, "respostasHttp", "Respostas simuladas para as chamadas FWRest dos fontes.",
-             [(None, _dump(item)) for item in scan.http], last=True)
+             [(None, _dump(item)) for item in scan.http])
+    _section(lines, "arquivos", "Arquivos e pastas do servidor para Directory, MemoRead, FRename...: "
+             '{"caminho": "\\\\pasta\\\\a.xml", "arquivo": "dados/a.xml"} (ou "conteudo"), {"pasta": "\\\\saida\\\\"}.',
+             [], last=True)
     lines.append("}")
     return "\n".join(lines) + "\n"
 

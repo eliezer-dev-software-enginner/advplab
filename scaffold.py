@@ -178,7 +178,7 @@ entrada usados como corpus do AdvPLab.
 
 - Declare no `mock.jsonc` todas as tabelas, campos e indices lidos pelo fonte.
 - Preserve as secoes `parametros`, `tabelas`, `funcoes`, `ambiente`, `dialogos`,
-  `especificidadesPrw`, `consultas`, `cenariosMvc`, `cenariosApi` e `respostasHttp`,
+  `especificidadesPrw`, `consultas`, `cenariosMvc`, `cenariosApi`, `respostasHttp` e `arquivos`,
   usando listas vazias quando necessario.
 - Em `cenariosMvc`, o campo `operacao` aceita atualmente apenas `incluir`; nao invente suporte a alteracao ou exclusao.
 - Para `DbSetOrder`, `DbSeek` ou `Posicione`, declare `indices` na mesma ordem da chave real.

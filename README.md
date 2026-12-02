@@ -834,6 +834,36 @@ Como cada `.prw` pode possuir várias confirmações, configure `MsgYesNo` em `e
 
 No `TRNSOL02`, `LRET: true` representa o botão Consultar e `false` representa Cancelar. `ambiente` torna o caminho e o nome da exportação reproduzíveis; o arquivo continua virtual.
 
+### Arquivos do servidor e XML
+
+Os fontes nunca leem nem gravam o disco: `Directory`, `File`, `ExistDir`, `MakeDir`/`FWMakeDir`,
+`MemoRead`/`MemoWrite`, `FRename`, `FErase` e `FCreate`/`FWrite` usam arquivos em memoria
+declarados em `arquivos`. Caminhos aceitam `\` ou `/` e nao diferenciam maiusculas.
+
+```jsonc
+"arquivos": [
+  // conteudo direto ou lido de um arquivo, relativo a pasta do mock
+  {"caminho": "\\importadorxml\\inn\\nota1.xml", "conteudo": "<nfcomProc>...</nfcomProc>"},
+  {"caminho": "\\importadorxml\\inn\\nota2.xml", "arquivo": "xml/nota2.xml"},
+  // pasta que ja existe, vazia
+  {"pasta": "\\importadorxml\\lidos\\"}
+]
+```
+
+- Como no servidor, `FRename` devolve `-1` e `MemoWrite` devolve `.F.` quando a pasta de
+  destino nao existe; `FWMakeDir` cria a pasta (e as intermediarias). `FCreate` cria a pasta
+  se faltar.
+- Ao fim do `-run`, cada arquivo criado, alterado ou removido aparece como
+  `[ARQUIVO] criado: \importadorxml\lidos\nota1.xml`. O mock no disco nao muda.
+- `XmlParser(cXml, "_", @cErro, @cAviso)` devolve o no raiz: filhos e atributos viram
+  propriedades `_NOME` em maiusculas (`oXml:_NFCOMPROC:_NFCOM:_INFNFCOM:_ID:TEXT`), filhos
+  repetidos viram array, e cada no tem `:TEXT`, `:REALNAME` e `:TYPE` (`NOD` ou `ATT`). O
+  prefixo de namespace e descartado. XML invalido devolve Nil e preenche `cErro`.
+  `XmlChildEx(oNo, "_DET")` devolve o filho ou Nil.
+- `FWLoadSM0()` monta uma linha por registro da `SM0` do mock: posicao 1 `M0_CODIGO`, 2
+  `M0_CODFIL` e 18 `M0_CGC`; as demais ficam vazias. `FWxFilial` e `FWTamSX3` equivalem a
+  `xFilial` e `TamSX3`.
+
 ## Testar um novo projeto
 
 1. Crie `mock.jsonc` na pasta dos fontes do caso de teste. Para projetos com varios desafios, use um fixture por pasta; a CLI prefere o fixture mais proximo do `.prw`.
@@ -952,7 +982,8 @@ O SQL é montado e seus parâmetros são vinculados pela lógica original, mas n
 ### Limitações que permanecem
 
 - os controles `SAY`, `GET` e `BUTTON` não possuem interação visual; `dialogos` injeta o estado final esperado;
-- funções nativas simuladas não aceitam argumentos `@`; a passagem por referência vale para funções de usuário e para mocks com `referencias`;
+- funções nativas simuladas não aceitam argumentos `@` (exceto `XmlParser` e `FreeObj`); a passagem por referência vale para funções de usuário e para mocks com `referencias`;
+- arquivos do servidor ficam só em memória (`arquivos`): `FOpen`/`FRead`/`FSeek` ainda não são simulados;
 - APIs REST: `--serve` abre uma porta local, mas sem autenticação, TLS, CORS nem paralelismo; não há `WSRESTFUL` (ADVPL clássico) nem `HttpGet`/`HttpPost`; o cliente usa somente `FWRest` com respostas do mock;
 - SQL roda no dialeto do SQLite (com `TOP`, `ISNULL`, `LEN` e `NOLOCK` adaptados); `MSExecAuto` só simula a MATA410, sem gatilhos nem cálculo fiscal; outras rotinas automáticas precisam de um retorno em `funcoes`;
 - a exportação é validada em memória e não cria um `.xls` físico;

@@ -43,9 +43,10 @@
 - [x] Fontes da Hughes (importador NFCom, IRRF): `Static` de arquivo, `TryException`, `++`/`--`
   e `#define` com comentario no LivrePL; linhas originais nos diagnosticos; `oMainWnd` no
   `--init` (02/12/2026, ADR-077). `UHGCOMFG.PRW` e `UHGJOB01.PRW` validam sem alteracao.
-- [ ] Importador NFCom (`UHGJOB01`) ate o fim: simular `Directory`, `ExistDir`, `MemoRead`,
-  `FRename`/`FWMakeDir` sobre arquivos virtuais e `XmlParser` (arvore de objetos), alem de
-  `ASort`, `IsDigit` e `DecodeUTF8`, hoje sem simulacao (`Directory` devolve `Nil`).
+- [x] Importador NFCom (`UHGJOB01`) de ponta a ponta: secao `arquivos` com sistema de arquivos
+  em memoria, `XmlParser`/`XmlChildEx`, `FWLoadSM0`, `FWxFilial`, `FWTamSX3`; `ASort`, `IsDigit`,
+  `IsAlpha` e `DecodeUTF8` no LivrePL (02/12/2026, ADR-078).
+- [ ] `FOpen`/`FRead`/`FSeek` sobre os arquivos em memoria (tela `NFCOMA01`).
 - [ ] Constantes dos includes da TOTVS usadas em tela (`CONTROL_ALIGN_ALLCLIENT`, `CLR_BLACK`...):
   `NFCOMA01` e `UPDCFREC` param nelas.
 - [ ] Projeto Registro de Reclamacao: macro `&(...)` (`CFTESP04`), array com elemento vazio

@@ -135,6 +135,8 @@ class Fixture:
         cenarios_mvc=None,
         cenarios_api=None,
         respostas_http=None,
+        arquivos=None,
+        base_dir=None,
     ):
         self.parametros = self._normalize_parameters(
             [] if parametros is None else parametros
@@ -163,9 +165,16 @@ class Fixture:
         self.respostas_http = validate_http_responses(
             [] if respostas_http is None else respostas_http
         )
+        from virtual_files import VirtualFileError, load_entries
+        try:
+            self.arquivos, self.pastas = load_entries(
+                [] if arquivos is None else arquivos, base_dir
+            )
+        except VirtualFileError as exc:
+            raise FixtureError(str(exc)) from exc
 
     @classmethod
-    def from_dict(cls, data):
+    def from_dict(cls, data, base_dir=None):
         if not isinstance(data, dict):
             raise FixtureError("A raiz do fixture deve ser um objeto JSON")
         if "especificidadesPrw" in data and "especificicidadesPrw" in data:
@@ -186,6 +195,8 @@ class Fixture:
             cenarios_mvc=data.get("cenariosMvc", []),
             cenarios_api=data.get("cenariosApi", []),
             respostas_http=data.get("respostasHttp", []),
+            arquivos=data.get("arquivos", []),
+            base_dir=base_dir,
         )
 
     @staticmethod
@@ -243,7 +254,8 @@ class Fixture:
 
     @classmethod
     def from_file(cls, path):
-        return cls.from_dict(cls.read_data(path))
+        # base_dir: "arquivo" da secao "arquivos" e relativo a pasta do mock
+        return cls.from_dict(cls.read_data(path), base_dir=Path(path).resolve().parent)
 
     @staticmethod
     def _normalize_parameters(parameters):
@@ -841,7 +853,8 @@ class FixtureInterpreter(Interpreter):
             for alias, table in self.fixture.tabelas.items()
         }
         self._alias_sequence = 0
-        self._virtual_files = {}
+        from virtual_files import VirtualFileSystem
+        self._fs = VirtualFileSystem(self.fixture.arquivos, self.fixture.pastas)
         self._file_handles = {}
         self._file_sequence = 0
         self._current_dialog_title = None
@@ -951,7 +964,10 @@ class FixtureInterpreter(Interpreter):
 
     @property
     def virtual_files(self):
-        return dict(self._virtual_files)
+        return self._fs.snapshot()
+
+    def file_changes(self):
+        return self._fs.changes()
 
     @property
     def statements(self):
@@ -2486,7 +2502,10 @@ class FixtureInterpreter(Interpreter):
                 raise AdvPLRuntimeError("FCreate espera o caminho como texto")
             self._file_sequence += 1
             handle = self._file_sequence
-            self._virtual_files[args[0]] = ""
+            # FCreate cria a pasta se faltar: o mock de quem so grava nao precisa declara-la
+            from virtual_files import _parent
+            self._fs.make_dir(_parent(args[0]))
+            self._fs.write(args[0], "")
             self._file_handles[handle] = args[0]
             return handle
 
@@ -2497,7 +2516,7 @@ class FixtureInterpreter(Interpreter):
             if path is None:
                 raise AdvPLRuntimeError(f"FWrite: handle {handle} nao esta aberto")
             text = str(args[1])
-            self._virtual_files[path] += text
+            self._fs.append(path, text)
             return len(text)
 
         def b_fclose(args):
@@ -2621,6 +2640,28 @@ class FixtureInterpreter(Interpreter):
         builtins["DISARMTRANSACTION"] = b_disarm_transaction
         builtins["TESTLABENDTRANSACTION"] = b_end_transaction
         builtins["TIME"] = b_time
+        from virtual_files import build_file_builtins
+        from xml_runtime import build_xml_builtins
+        builtins.update(build_file_builtins(self, self._fs))
+        builtins.update(build_xml_builtins())
+        def b_fwloadsm0(args):
+            # Uma linha por registro da SM0 do mock, no layout de FWLoadSM0: preenche
+            # 1 grupo (M0_CODIGO), 2 filial (M0_CODFIL) e 18 CNPJ (M0_CGC). As demais
+            # posicoes ficam vazias: gestao de empresas nao e simulada.
+            table = self.fixture.tabelas.get("SM0", {})
+            records = table.get("registros", []) if isinstance(table, dict) else table
+            rows = []
+            for record in records:
+                row = [""] * 22
+                row[0] = record.get("M0_CODIGO", "")
+                row[1] = record.get("M0_CODFIL", "")
+                row[17] = record.get("M0_CGC", "")
+                rows.append(row)
+            return rows
+
+        builtins["FWLOADSM0"] = b_fwloadsm0
+        builtins["FWXFILIAL"] = builtins["XFILIAL"]
+        builtins["FWTAMSX3"] = builtins["TAMSX3"]
         builtins["FCREATE"] = b_fcreate
         builtins["FWRITE"] = b_fwrite
         builtins["FCLOSE"] = b_fclose
@@ -3059,6 +3100,8 @@ def run_sources(
         return result
     try:
         result = interpreter.run(entry, args)
+        for path, status in interpreter.file_changes():
+            print(f"[ARQUIVO] {status}: {path}")
     except PreviewComplete:
         if not preview:
             raise

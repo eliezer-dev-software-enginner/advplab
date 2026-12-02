@@ -598,3 +598,23 @@
 - **Validacao:** `tests/test_protheus_sources.py` (init, validate, run e linha do erro);
   `UHGCOMFG.PRW` e `UHGJOB01.PRW` validam sem alteracao; os 22 testes do runner do Hub passam.
 
+## ADR-078 — Arquivos do servidor em memoria e XmlParser
+
+- **Data:** 02/12/2026
+- **Contexto:** O job do importador NFCom da Hughes (`UHGJOB01` + `UHGCOMFG`) le XMLs de uma
+  pasta do servidor, interpreta com `XmlParser`, grava SDS/SDT/ZNC e move cada arquivo para
+  `lidos` ou `erro`. `Directory` devolvia Nil e nada disso era testavel.
+- **Decisao:** Secao opcional `arquivos` no mock (`caminho` + `conteudo` ou `arquivo` relativo
+  ao mock, e `pasta`), carregada num sistema de arquivos em memoria (`virtual_files.py`) que
+  substitui o dicionario antigo do `FCreate`. As funcoes falham onde o servidor falharia
+  (pasta de destino inexistente) para o teste nao esconder o `FWMakeDir` esquecido; o `FCreate`
+  continua criando a pasta, para nao quebrar mocks existentes. Ao fim do `-run`, as mudancas
+  sao listadas em `[ARQUIVO]`. `XmlParser` (`xml_runtime.py`) usa o `ElementTree` da biblioteca
+  padrao e monta objetos `XMLNODE` com `_NOME`, `TEXT`, `REALNAME` e `TYPE`; namespace e
+  descartado. Grava `@cErro` gracas a marca `accepts_references` do LivrePL (`1c86d77`).
+  `FWLoadSM0` preenche so as posicoes conferidas (1, 2 e 18, a mesma do `SM0_CGC` usada pelos
+  fontes padrao e pelo da Hughes); o resto fica vazio em vez de inventado.
+- **Validacao:** `tests/test_files_and_xml.py` (4); o `UHGJOB01` original processou um XML de
+  NFCom valido (SDS, SDT com produto da SA5 e pedido da SC7, movido para `lidos`) e um invalido
+  (movido para `erro`, `.log` e registro na ZNC).
+
