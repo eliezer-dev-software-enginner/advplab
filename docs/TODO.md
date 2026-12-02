@@ -40,6 +40,16 @@
 - [ ] Runner do DGB Knowledge Hub: `/modelo-mock` montar o mock a partir dos arquivos
   enviados (o leitor do `--init`), para o agente partir dele.
 - [ ] `Alias()` sem argumento, para devolver o alias corrente.
+- [x] Fontes da Hughes (importador NFCom, IRRF): `Static` de arquivo, `TryException`, `++`/`--`
+  e `#define` com comentario no LivrePL; linhas originais nos diagnosticos; `oMainWnd` no
+  `--init` (02/12/2026, ADR-077). `UHGCOMFG.PRW` e `UHGJOB01.PRW` validam sem alteracao.
+- [ ] Importador NFCom (`UHGJOB01`) ate o fim: simular `Directory`, `ExistDir`, `MemoRead`,
+  `FRename`/`FWMakeDir` sobre arquivos virtuais e `XmlParser` (arvore de objetos), alem de
+  `ASort`, `IsDigit` e `DecodeUTF8`, hoje sem simulacao (`Directory` devolve `Nil`).
+- [ ] Constantes dos includes da TOTVS usadas em tela (`CONTROL_ALIGN_ALLCLIENT`, `CLR_BLACK`...):
+  `NFCOMA01` e `UPDCFREC` param nelas.
+- [ ] Projeto Registro de Reclamacao: macro `&(...)` (`CFTESP04`), array com elemento vazio
+  no `TWBrowse():New` (`CFTESP01`) e "Chamada invalida" no `CFTESP05`.
 
 - [x] Comentar `cenariosMvc` nos JSONC de `--init` e `--mvc1`, listando `"incluir"` como unica operacao atualmente suportada (17/11/2026).
 

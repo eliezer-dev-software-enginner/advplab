@@ -158,10 +158,12 @@ def validate_program(
     functions.update(policy.key(class_.name) for class_ in program.classes)
     functions.update(policy.key(name) for name in (allowed_functions or ()))
 
+    # STATIC de arquivo: visivel em todas as funcoes do fonte validado.
+    file_statics = {policy.key(decl.name) for decl in getattr(program, "file_statics", None) or []}
     callables = list(program.functions) + list(program.methods)
     for callable_decl in callables:
         _validate_declaration_order(callable_decl, source)
-        declared = _declared_names(callable_decl, policy) | globals_
+        declared = _declared_names(callable_decl, policy) | globals_ | file_statics
         for node in _walk(callable_decl.body):
             if isinstance(node, Identifier):
                 if policy.key(node.name) in declared:

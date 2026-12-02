@@ -162,7 +162,7 @@ O comando cria `mock.jsonc` na pasta atual com todas as secoes comentadas. Quand
 | `parametros` | cada `GetMV`/`SuperGetMV`/`GetNewPar`, com o valor padrao do fonte quando ele e literal |
 | `tabelas` | cada alias usado (`SC5->`, `xFilial("SC5")`, `RetSqlName`, `DbSelectArea`, `%table:%`, `TamSX3("C5_NUM")`), com os campos lidos, o campo de filial e um registro modelo |
 | `funcoes` | funcoes chamadas que nao estao nos fontes da pasta nem no AdvPLab (as `U_` de outros fontes da pasta sao carregadas, como no RPO); argumentos passados com `@` viram `referencias`; `Aviso` recebe o botao 1 |
-| `ambiente` | `cEmpAnt`, `cFilAnt`, `dDataBase` e as variaveis publicas lidas (`ParamIXB`, `Inclui`, `Altera`, `aRotina`, `__cUserId`, `MV_PAR01`...) |
+| `ambiente` | `cEmpAnt`, `cFilAnt`, `dDataBase` e as variaveis publicas lidas (`ParamIXB`, `Inclui`, `Altera`, `aRotina`, `__cUserId`, `oMainWnd`, `MV_PAR01`...) |
 | `dialogos` | cada `DEFINE MSDIALOG`, com as variaveis de `MSGET`/`COMBOBOX`/`CHECKBOX` e a do botao de confirmar |
 | `especificidadesPrw` | cada `MsgYesNo` com texto literal, respondendo `.T.` |
 | `cenariosApi` | uma requisicao por rota `@Get`/`@Post`/... (`:id` vira `1`) |

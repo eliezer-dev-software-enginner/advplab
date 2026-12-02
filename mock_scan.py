@@ -36,6 +36,8 @@ ENVIRONMENT_DEFAULTS = {
     "__CUSERID": "000000", "CUSERNAME": "Administrador", "NMODULO": 5,
     "INCLUI": False, "ALTERA": False, "AROTINA": [], "PARAMIXB": [],
     "LMSERROAUTO": False, "LMSHELPAUTO": True, "CCADASTRO": "",
+    # Janela principal do SmartClient: sem interface, basta existir (parent de MSDialog).
+    "OMAINWND": None,
 }
 
 _FUNCTION_DEF = re.compile(

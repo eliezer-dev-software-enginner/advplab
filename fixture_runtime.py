@@ -2873,13 +2873,9 @@ def adapt_headless_ui(source):
 
 
 def prepare_source(source):
-    lines_with_placeholders = []
-    for line in source.splitlines():
-        lines_with_placeholders.append(line)
-        if line.lstrip().startswith("#"):
-            lines_with_placeholders.append("")
-    preprocessed = preprocess("\n".join(lines_with_placeholders))
-    return adapt_headless_ui(preprocessed)
+    # O preprocess do LivrePL deixa as linhas de diretiva vazias: os numeros de linha
+    # continuam os do fonte original.
+    return adapt_headless_ui(preprocess(source))
 
 
 def compile_sources(source_units, fixture=None, name_profile="modern"):
@@ -2898,6 +2894,7 @@ def compile_sources(source_units, fixture=None, name_profile="modern"):
         [function for _, _, program in parsed_units for function in program.functions],
         [class_ for _, _, program in parsed_units for class_ in program.classes],
         [method for _, _, program in parsed_units for method in program.methods],
+        {str(name): program.file_statics for name, _, program in parsed_units},
     )
     supported_runtime = FixtureInterpreter(
         combined, fixture=fixture, name_profile=name_profile

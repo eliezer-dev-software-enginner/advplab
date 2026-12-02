@@ -582,3 +582,19 @@
 - **Decisao:** `http.server` da biblioteca padrao, um unico interpretador e requisicoes atendidas uma por vez (o interpretador nao e paralelo). As tabelas ficam em memoria entre requisicoes, que e o que permite testar sequencias (incluir, consultar, alterar); `--persist` grava `state.json` apos cada requisicao. A execucao da rota reaproveita `dispatch` do `--api-case`. Prefixo `/rest` por padrao (o do `appserver.ini`), 404/405 com `Allow`, erro AdvPL vira 500 sem derrubar o servidor. Depois de cada requisicao: pilha de chamadas restaurada, transacoes abertas desfeitas e travas criadas na requisicao liberadas, como no fim da thread do AppServer. Escuta em `127.0.0.1` por padrao.
 - **Fora por enquanto:** autenticacao, TLS, CORS e paralelismo; `FWRest` dos fontes continua usando `respostasHttp`.
 - **Validacao:** `tests/test_rest_server.py` (5, um deles com porta HTTP real) e o GAP013 via `curl`.
+
+## ADR-077 — Sintaxe de fontes Protheus reais e linhas originais nos diagnosticos
+
+- **Data:** 02/12/2026
+- **Contexto:** Os fontes do importador NFCom e do IRRF da Hughes nao passavam do parser:
+  `Static` no topo do arquivo, `TryException`, `aResCarga[nStatus]++` e `#DEFINE ST_OK 1 // ...`.
+  O `--init` tambem nao declarava `oMainWnd`, usado como janela-mae do `MSDialog`.
+- **Decisao:** A sintaxe foi implementada no LivrePL (commit `d89bb2b`), dono da linguagem. O
+  `preprocess` do LivrePL passou a deixar vazias as linhas das diretivas; por isso o
+  `prepare_source` daqui deixou de inserir linhas para compensar. `compile_sources` repassa
+  `Program.file_statics` por fonte ao interpretador, e a validacao semantica considera os
+  `Static` de arquivo declarados em todas as funcoes do fonte. `OMAINWND` entra no `ambiente`
+  do `--init` com `null`: sem interface, basta existir.
+- **Validacao:** `tests/test_protheus_sources.py` (init, validate, run e linha do erro);
+  `UHGCOMFG.PRW` e `UHGJOB01.PRW` validam sem alteracao; os 22 testes do runner do Hub passam.
+
