@@ -141,12 +141,42 @@ def _call_arguments(code, open_index):
     return args
 
 
+def _text_expression(text):
+    """Valor de "a" + CRLF + 'b' (literais de texto e CRLF somados), ou None."""
+    parts, current, quote = [], "", None
+    for char in text:
+        if quote:
+            current += char
+            if char == quote:
+                quote = None
+        elif char in "\"'":
+            quote = char
+            current += char
+        elif char == "+":
+            parts.append(current.strip())
+            current = ""
+        else:
+            current += char
+    if quote:
+        return None
+    parts.append(current.strip())
+    values = []
+    for part in parts:
+        if part.upper() == "CRLF":
+            values.append("\r\n")
+        elif len(part) >= 2 and part[0] == part[-1] and part[0] in "\"'" and part[0] not in part[1:-1]:
+            values.append(part[1:-1])
+        else:
+            return None
+    return "".join(values)
+
+
 def _literal(text):
     text = (text or "").strip()
     if not text:
         return None
-    if len(text) >= 2 and text[0] == text[-1] and text[0] in "\"'":
-        return text[1:-1]
+    if text[0] in "\"'":
+        return _text_expression(text)
     if text.upper() in (".T.", ".F."):
         return text.upper() == ".T."
     if re.fullmatch(r"-?\d+(\.\d+)?", text):
@@ -361,7 +391,8 @@ def _scan_yes_no(scan, source_name, code):
     for m in _MSGYESNO.finditer(code):
         args = _call_arguments(code, code.index("(", m.start()))
         if args and all(_literal(arg) is not None and isinstance(_literal(arg), str) for arg in args):
-            content = ", ".join("'" + _literal(arg) + "'" for arg in args)
+            # Mesmo formato da execucao (_format_advpl_arguments): aspas simples dobradas
+            content = ", ".join("'" + _literal(arg).replace("'", "''") + "'" for arg in args)
             item = {"fonte": source_name, "nome": "MSGYESNO", "conteudo": content, "retorno": True}
             if item not in scan.yes_no:
                 scan.yes_no.append(item)

@@ -837,7 +837,8 @@ No `TRNSOL02`, `LRET: true` representa o botão Consultar e `false` representa C
 ### Arquivos do servidor e XML
 
 Os fontes nunca leem nem gravam o disco: `Directory`, `File`, `ExistDir`, `MakeDir`/`FWMakeDir`,
-`MemoRead`/`MemoWrite`, `FRename`, `FErase` e `FCreate`/`FWrite` usam arquivos em memoria
+`MemoRead`/`MemoWrite`, `FRename`, `FErase`, `FOpen`/`FSeek`/`FRead`/`FClose` e `FCreate`/`FWrite`
+usam arquivos em memoria
 declarados em `arquivos`. Caminhos aceitam `\` ou `/` e nao diferenciam maiusculas.
 
 ```jsonc
@@ -863,6 +864,30 @@ declarados em `arquivos`. Caminhos aceitam `\` ou `/` e nao diferenciam maiuscul
 - `FWLoadSM0()` monta uma linha por registro da `SM0` do mock: posicao 1 `M0_CODIGO`, 2
   `M0_CODFIL` e 18 `M0_CGC`; as demais ficam vazias. `FWxFilial` e `FWTamSX3` equivalem a
   `xFilial` e `TamSX3`.
+- Constantes de `FileIO.ch` (`FO_READ`, `FO_SHARED`, `FS_SET`, `FS_END`...) e `CONTROL_ALIGN_*`
+  ja existem sem `#define`.
+
+### Telas com objetos
+
+`MSDialog():New`, `FWLayer`, `TWBrowse`, `TSay`, `TBitmap`, `TMultiGet` e `TFont` funcionam sem
+SmartClient: layout e cores nao tem efeito. No `Activate`, o AdvPLab imprime a tela (`[TELA]`:
+as linhas de cada grade pelo `bLine`, com `>` na linha posicionada, e o texto de cada
+`TMultiGet`) e executa as `acoes` do dialogo, na ordem, como cliques do usuario:
+
+```jsonc
+"dialogos": [{"fonte": "NFCOMA01.prw", "titulo": "Monitor de Importação NFCom", "acoes": [
+  {"selecionar": "Com erro (ERRO)", "linha": 1},   // foco (bGotFocus) e bChange da grade
+  {"duploClique": "Processados (LIDOS)", "linha": 1}, // bLDblClick
+  {"clicar": "Reprocessar"}                          // bLClicked do TSay (ou TBitmap) com esse texto
+]}]
+```
+
+- A grade e achada pelo titulo da janela do `FWLayer` em que foi criada (ou do dialogo).
+- Dialogo sem `acoes` (como um visualizador aberto por uma acao) e mostrado e fechado.
+  `oDlg:End()` encerra as acoes restantes.
+- `FWAlertInfo`/`Warning`/`Error`/`Success` escrevem `[INFO]`, `[ALERTA]`, `[ERRO]` e
+  `[SUCESSO]`; `MsgYesNo` continua vindo de `especificidadesPrw`. `FindFunction` procura as
+  funcoes carregadas e as nativas.
 
 ## Testar um novo projeto
 
@@ -983,7 +1008,7 @@ O SQL é montado e seus parâmetros são vinculados pela lógica original, mas n
 
 - os controles `SAY`, `GET` e `BUTTON` não possuem interação visual; `dialogos` injeta o estado final esperado;
 - funções nativas simuladas não aceitam argumentos `@` (exceto `XmlParser` e `FreeObj`); a passagem por referência vale para funções de usuário e para mocks com `referencias`;
-- arquivos do servidor ficam só em memória (`arquivos`): `FOpen`/`FRead`/`FSeek` ainda não são simulados;
+- arquivos do servidor ficam só em memória (`arquivos`); telas com objetos não desenham nada, só listam grades e textos e executam `acoes`;
 - APIs REST: `--serve` abre uma porta local, mas sem autenticação, TLS, CORS nem paralelismo; não há `WSRESTFUL` (ADVPL clássico) nem `HttpGet`/`HttpPost`; o cliente usa somente `FWRest` com respostas do mock;
 - SQL roda no dialeto do SQLite (com `TOP`, `ISNULL`, `LEN` e `NOLOCK` adaptados); `MSExecAuto` só simula a MATA410, sem gatilhos nem cálculo fiscal; outras rotinas automáticas precisam de um retorno em `funcoes`;
 - a exportação é validada em memória e não cria um `.xls` físico;

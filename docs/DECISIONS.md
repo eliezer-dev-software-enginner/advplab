@@ -618,3 +618,23 @@
   NFCom valido (SDS, SDT com produto da SA5 e pedido da SC7, movido para `lidos`) e um invalido
   (movido para `erro`, `.log` e registro na ZNC).
 
+## ADR-079 — Telas com objetos roteirizadas pelo mock
+
+- **Data:** 02/12/2026
+- **Contexto:** A tela `NFCOMA01` (monitor do importador NFCom) e montada com `MSDialog():New`,
+  `FWLayer`, tres `TWBrowse`, `TSay`/`TBitmap` clicaveis e um `TMultiGet`; le os arquivos com
+  `FOpen`/`FSeek`/`FRead`. Nenhum desses objetos existia, e o adaptador antigo trocava o
+  `TMultiGet():New` por um no-op que devolvia Nil.
+- **Decisao:** `ui_runtime.py` cria objetos nativos que guardam pai, titulo, grade e blocos de
+  evento e aceitam qualquer metodo de layout sem efeito. O `Activate` imprime o estado e executa
+  `acoes` do dialogo (`selecionar`, `duploClique`, `clicar`), identificando a grade pelo titulo
+  da janela do `FWLayer` e o clique pelo texto do `TSay`. A saida e texto, para o agente e para
+  testes: nao ha desenho. O adaptador do `TMultiGet` foi removido. `FOpen`/`FSeek`/`FRead`
+  usam o sistema de arquivos em memoria do ADR-078; `FRead` grava `@cBuffer`. `FileIO.ch` usa
+  os valores classicos do Clipper; `CONTROL_ALIGN_*` recebeu numeros sequenciais nao
+  conferidos, porque os includes do pacote da TOTVS estao compactados e abri-los seria
+  engenharia reversa (fora do escopo, `AI_RULES.md`). O `--init` passou a ler mensagens de
+  `MsgYesNo` com `+ CRLF +`.
+- **Validacao:** `tests/test_ui_objects.py` (3); a `NFCOMA01` original rodou com arquivos nas tres
+  pastas: log e XML no memo, reprocessamento chamando o `U_UHGJOB01` e grades atualizadas.
+

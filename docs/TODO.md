@@ -46,9 +46,12 @@
 - [x] Importador NFCom (`UHGJOB01`) de ponta a ponta: secao `arquivos` com sistema de arquivos
   em memoria, `XmlParser`/`XmlChildEx`, `FWLoadSM0`, `FWxFilial`, `FWTamSX3`; `ASort`, `IsDigit`,
   `IsAlpha` e `DecodeUTF8` no LivrePL (02/12/2026, ADR-078).
-- [ ] `FOpen`/`FRead`/`FSeek` sobre os arquivos em memoria (tela `NFCOMA01`).
-- [ ] Constantes dos includes da TOTVS usadas em tela (`CONTROL_ALIGN_ALLCLIENT`, `CLR_BLACK`...):
-  `NFCOMA01` e `UPDCFREC` param nelas.
+- [x] Tela `NFCOMA01` roteirizada: objetos de tela headless com `acoes` no dialogo, `FOpen`/
+  `FSeek`/`FRead`, `FWAlert*`, `FindFunction`, constantes de `FileIO.ch` e `CONTROL_ALIGN_*`
+  (02/12/2026, ADR-079). No LivrePL: `IIf` em curto-circuito e `PCount` em blocos.
+- [ ] Conferir os valores de `CONTROL_ALIGN_*` com os includes da TOTVS (os do pacote 12.1.2410
+  vem compactados) e declarar as cores `CLR_*` (`UPDCFREC`).
+- [ ] `--init`: `DT_DESCFOR` sai numerico porque `_NUMERIC_FIELD` trata `DESC*` como desconto.
 - [ ] Projeto Registro de Reclamacao: macro `&(...)` (`CFTESP04`), array com elemento vazio
   no `TWBrowse():New` (`CFTESP01`) e "Chamada invalida" no `CFTESP05`.
 

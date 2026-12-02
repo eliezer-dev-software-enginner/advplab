@@ -2,7 +2,8 @@
 # Arquivos e pastas do servidor simulados em memoria, a partir da secao "arquivos" do mock.
 #
 # O AdvPLab nunca le nem grava o disco a pedido do fonte: Directory, File, ExistDir,
-# MakeDir/FWMakeDir, MemoRead/MemoWrite, FRename, FErase e FCreate/FWrite/FClose operam
+# MakeDir/FWMakeDir, MemoRead/MemoWrite, FRename, FErase, FOpen/FSeek/FRead e
+# FCreate/FWrite/FClose operam
 # sobre este sistema de arquivos. Caminhos sao comparados sem diferenciar maiusculas e com
 # "/" ou "\", como no servidor Windows do Protheus.
 #
@@ -18,9 +19,9 @@ import fnmatch
 from pathlib import Path
 
 if __package__:
-    from .interpreter import AdvPLRuntimeError
+    from .interpreter import AdvPLRuntimeError, VariableReference
 else:
-    from interpreter import AdvPLRuntimeError
+    from interpreter import AdvPLRuntimeError, VariableReference
 
 
 class VirtualFileError(ValueError):
@@ -224,6 +225,52 @@ def build_file_builtins(runtime, fs):
         count("FRename", args, 2, 3)
         return 0 if fs.rename(text("FRename", args[0]), text("FRename", args[1], 2)) else -1
 
+    positions = {}  # handle do FOpen -> posicao atual (caracteres)
+
+    def b_fopen(args):
+        # FOpen(cArquivo, [nModo]): o modo (FO_READ, FO_SHARED...) nao restringe nada aqui.
+        count("FOpen", args, 1, 2)
+        path = text("FOpen", args[0])
+        if not fs.exists(path):
+            return -1
+        runtime._file_sequence += 1
+        handle = runtime._file_sequence
+        runtime._file_handles[handle] = path
+        positions[handle] = 0
+        return handle
+
+    def opened(name, value):
+        handle = int(value) if isinstance(value, (int, float)) else None
+        if handle not in runtime._file_handles:
+            raise AdvPLRuntimeError(f"{name}: handle {value} nao esta aberto")
+        return handle, runtime._file_handles[handle]
+
+    def b_fseek(args):
+        # FSeek(nHandle, nDeslocamento, [nOrigem]): 0 FS_SET, 1 FS_RELATIVE, 2 FS_END
+        count("FSeek", args, 2, 3)
+        handle, path = opened("FSeek", args[0])
+        origin = int(args[2]) if len(args) > 2 and args[2] is not None else 0
+        size = len(fs.read(path) or "")
+        base = {0: 0, 1: positions.get(handle, 0), 2: size}.get(origin)
+        if base is None:
+            raise AdvPLRuntimeError("FSeek: origem deve ser 0 (FS_SET), 1 (FS_RELATIVE) ou 2 (FS_END)")
+        positions[handle] = max(0, base + int(args[1]))
+        return positions[handle]
+
+    def b_fread(args):
+        # FRead(nHandle, @cBuffer, nQtd): grava o trecho lido no buffer e devolve a quantidade
+        count("FRead", args, 3)
+        handle, path = opened("FRead", args[0])
+        if not isinstance(args[1], VariableReference):
+            raise AdvPLRuntimeError("FRead: passe o buffer por referencia (@cBuffer)")
+        start = positions.get(handle, 0)
+        chunk = (fs.read(path) or "")[start:start + max(0, int(args[2]))]
+        positions[handle] = start + len(chunk)
+        args[1].set(chunk)
+        return len(chunk)
+
+    b_fread.accepts_references = True
+
     def b_ferase(args):
         count("FErase", args, 1, 2)
         return 0 if fs.erase(text("FErase", args[0])) else -1
@@ -233,4 +280,5 @@ def build_file_builtins(runtime, fs):
         "MAKEDIR": b_makedir, "FWMAKEDIR": b_fwmakedir,
         "MEMOREAD": b_memoread, "MEMOWRITE": b_memowrite,
         "FRENAME": b_frename, "FERASE": b_ferase,
+        "FOPEN": b_fopen, "FSEEK": b_fseek, "FREAD": b_fread,
     }

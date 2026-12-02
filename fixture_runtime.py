@@ -154,7 +154,9 @@ class Fixture:
         self.ambiente = self._normalize_parameters(
             [] if ambiente is None else ambiente
         )
-        self.dialogos = self._validate_dialogs([] if dialogos is None else dialogos)
+        self.dialogos, self.dialog_actions = self._validate_dialogs(
+            [] if dialogos is None else dialogos
+        )
         self.cenarios_mvc = self._validate_mvc_cases(
             [] if cenarios_mvc is None else cenarios_mvc
         )
@@ -466,9 +468,10 @@ class Fixture:
 
     @staticmethod
     def _validate_dialogs(dialogs):
+        """Devolve (variaveis, acoes) por (fonte, titulo)."""
         if not isinstance(dialogs, list):
             raise FixtureError("'dialogos' deve ser uma lista JSON")
-        normalized = {}
+        normalized, actions = {}, {}
         for dialog in dialogs:
             if not isinstance(dialog, dict):
                 raise FixtureError("Cada item de 'dialogos' deve ser um objeto")
@@ -480,13 +483,18 @@ class Fixture:
             if not isinstance(title, str) or not title:
                 raise FixtureError("Dialogo deve possuir 'titulo' como texto")
             values = Fixture._normalize_parameters(variables)
+            from ui_runtime import validate_actions
+            problem = validate_actions(title, dialog.get("acoes", []))
+            if problem:
+                raise FixtureError(problem)
             key = (Path(source.replace("\\", "/")).name.upper(), title)
             if key in normalized:
                 raise FixtureError(
                     f"Dialogo duplicado para '{source}' com titulo '{title}'"
                 )
             normalized[key] = values
-        return normalized
+            actions[key] = dialog.get("acoes", [])
+        return normalized, actions
 
     def get_parameter(self, name, default=_MISSING, function="GetMV"):
         key = str(name).upper()
@@ -507,6 +515,10 @@ class Fixture:
         raise AdvPLRuntimeError(
             f"Ambiente: valor '{name}' nao encontrado no fixture"
         )
+
+    def get_dialog_actions(self, source_name, title):
+        source_key = Path(str(source_name).replace("\\", "/")).name.upper()
+        return self.dialog_actions.get((source_key, title), [])
 
     def get_dialog_variables(self, source_name, title):
         source_key = Path(str(source_name).replace("\\", "/")).name.upper()
@@ -855,6 +867,7 @@ class FixtureInterpreter(Interpreter):
         self._alias_sequence = 0
         from virtual_files import VirtualFileSystem
         self._fs = VirtualFileSystem(self.fixture.arquivos, self.fixture.pastas)
+        self.ui_objects = []
         self._file_handles = {}
         self._file_sequence = 0
         self._current_dialog_title = None
@@ -894,6 +907,17 @@ class FixtureInterpreter(Interpreter):
         self.globals["CUSERLOCAL"] = self.fixture.get_environment(
             "CUSERLOCAL", default="."
         )
+        # Constantes de include usadas sem #define no fonte. FileIO.ch: valores classicos do
+        # Clipper (FOpen/FSeek). CONTROL_ALIGN_*: nao conferidos com os includes da TOTVS;
+        # sem interface, so precisam existir e ser distintos.
+        self.globals.update({
+            "FO_READ": 0, "FO_WRITE": 1, "FO_READWRITE": 2, "FO_COMPAT": 0,
+            "FO_EXCLUSIVE": 16, "FO_DENYWRITE": 32, "FO_DENYREAD": 48, "FO_DENYNONE": 64,
+            "FO_SHARED": 64, "FS_SET": 0, "FS_RELATIVE": 1, "FS_END": 2,
+            "CONTROL_ALIGN_NONE": 0, "CONTROL_ALIGN_LEFT": 1, "CONTROL_ALIGN_RIGHT": 2,
+            "CONTROL_ALIGN_TOP": 3, "CONTROL_ALIGN_BOTTOM": 4, "CONTROL_ALIGN_ALLCLIENT": 5,
+            "CONTROL_ALIGN_CENTER": 6,
+        })
         self.globals["DDATABASE"] = AdvPLDate.from_iso(self.fixture.get_environment(
             "DDATABASE", default="2026-09-22"
         ))
@@ -968,6 +992,10 @@ class FixtureInterpreter(Interpreter):
 
     def file_changes(self):
         return self._fs.changes()
+
+    def activate_ui_dialog(self, dialog):
+        from ui_runtime import run_actions
+        run_actions(self, dialog, self.fixture.get_dialog_actions(self.source_name, dialog.title))
 
     @property
     def statements(self):
@@ -2644,6 +2672,29 @@ class FixtureInterpreter(Interpreter):
         from xml_runtime import build_xml_builtins
         builtins.update(build_file_builtins(self, self._fs))
         builtins.update(build_xml_builtins())
+        from ui_runtime import build_ui_builtins
+        builtins.update(build_ui_builtins(self))
+
+        def alert(kind):
+            def b_alert(args):
+                # FWAlertInfo/Warning/Error/Success(cMensagem, [cTitulo]): mensagem no terminal
+                title = f" {args[1]}:" if len(args) > 1 and isinstance(args[1], str) else ""
+                print(f"[{kind}]{title} {args[0] if args else ''}")
+                return None
+            return b_alert
+
+        for name, kind in (("FWALERTINFO", "INFO"), ("FWALERTWARNING", "ALERTA"),
+                           ("FWALERTERROR", "ERRO"), ("FWALERTSUCCESS", "SUCESSO")):
+            builtins[name] = alert(kind)
+
+        def b_findfunction(args):
+            require_count("FindFunction", args, 1)
+            name = str(args[0]).strip().upper()
+            key = self.name_policy.key(name)
+            return (key in self.functions or key in self.user_functions or name in builtins
+                    or (name.startswith("U_") and self.name_policy.key(name[2:]) in self.functions))
+
+        builtins["FINDFUNCTION"] = b_findfunction
         def b_fwloadsm0(args):
             # Uma linha por registro da SM0 do mock, no layout de FWLoadSM0: preenche
             # 1 grupo (M0_CODIGO), 2 filial (M0_CODFIL) e 18 CNPJ (M0_CGC). As demais
@@ -2690,10 +2741,6 @@ _DEFINE_MSDIALOG = re.compile(
 _UI_CONTROL = re.compile(r"^\s*@(?!\s*[A-Za-z_]\w*\s*\()")
 _ACTIVATE_DIALOG = re.compile(r"^\s*ACTIVATE\s+DIALOG\b", re.IGNORECASE)
 _ACTIVATE_MSDIALOG = re.compile(r"^\s*ACTIVATE\s+MSDIALOG\b", re.IGNORECASE)
-_TMULTIGET_ASSIGN = re.compile(
-    r"^(?P<indent>\s*)(?P<target>\w+)\s*:=\s*TMultiGet\(\):New\(",
-    re.IGNORECASE,
-)
 _BEGIN_TRANSACTION = re.compile(r"^\s*BEGIN\s+TRANSACTION\s*$", re.IGNORECASE)
 _END_TRANSACTION = re.compile(r"^\s*END\s+TRANSACTION\s*$", re.IGNORECASE)
 _PREPARE_ENVIRONMENT = re.compile(
@@ -2862,7 +2909,6 @@ def adapt_headless_ui(source):
             continue
         dialog = _DEFINE_MSDIALOG.match(line)
         option = _ADD_OPTION.match(line)
-        multiget = _TMULTIGET_ASSIGN.match(line)
         if re.match(r"^\s*DEFINE\s+MSDIALOG\b", line, re.IGNORECASE):
             title_line = line
             if line.rstrip().endswith(";") and index + 1 < len(source_lines):
@@ -2885,14 +2931,6 @@ def adapt_headless_ui(source):
         elif _UI_CONTROL.match(line):
             indent = line[: len(line) - len(line.lstrip())]
             lines.append(f"{indent}TestLabNoOp()")
-            while line.rstrip().endswith(";") and index + 1 < len(source_lines):
-                index += 1
-                line = source_lines[index]
-                lines.append("")
-        elif multiget:
-            lines.append(
-                f"{multiget.group('indent')}{multiget.group('target')} := TestLabNoOp()"
-            )
             while line.rstrip().endswith(";") and index + 1 < len(source_lines):
                 index += 1
                 line = source_lines[index]
