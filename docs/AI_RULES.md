@@ -73,7 +73,7 @@ Para toda mudanca de comportamento:
 
 ## 7. Git
 
-- Commit e `git push` estao liberados a qualquer dia e horario (autorizacao permanente do usuario em 26/11/2026), depois de a suite de testes passar e de conferir repositorio, remoto e branch. Nao enviar mudanca com teste falhando.
+- Commit e `git push` na branch `dev` estao liberados a qualquer dia e horario (autorizacao permanente do usuario em 26/11/2026, renovada em 04/12/2026), depois de a suite de testes passar e de conferir repositorio, remoto e branch. Nao enviar mudanca com teste falhando. A `main` e do usuario: so ele integra a `dev` nela; nao fazer push, merge nem rebase na `main`, nem `push --force`.
 - Ao finalizar uma tarefa que altere arquivos, fazer commit das alteracoes da tarefa apos a validacao, sem aguardar um novo pedido de commit.
 - Em tarefas apenas de leitura ou resposta, sem alteracoes de arquivos, nao criar commit vazio.
 - Antes do commit, revisar `git status`, `git diff` e, quando existir historico, `git log --oneline -10`.
