@@ -654,3 +654,26 @@ passou a ler mensagens de
 - **Validacao:** `tests/test_files_and_xml.py` confere tamanho e posicoes do `FWLoadSM0` e as
   constantes.
 
+## ADR-081 — Tabelas comuns preenchidas em todo mock gerado
+
+- **Data:** 10/12/2026
+- **Contexto:** Num exercicio (consulta de pedido de venda), o mock do `--init` foi gerado antes
+  de o fonte usar a SC5 e veio com `"tabelas": []`; mesmo regerado, as tabelas viriam sem
+  registros, e o aluno teria de montar pedido, itens e cliente a mao para testar um `MsSeek`.
+  O Eliezer pediu que os projetos gerados ja tragam as tabelas comuns preenchidas.
+- **Decisao:**
+  - Catalogo em `common_tables.py`: SM0, SA1, SA2, SB1, SE4, SF4, SC5, SC6, SF2 e SD2, com
+    `tipo`, `tamanho`, `decimais` e `titulo` nos campos e registros ligados entre si (cliente
+    e produto do pedido existem; a nota do pedido faturado existe; um pedido so na filial 02).
+  - Sempre incluidas, nao so quando o fonte usa a tabela: o exercicio cresce (SA1 por
+    `Posicione`, SF2 depois) sem precisar regerar o mock.
+  - Cadastros com `"compartilhamento": "C"` e filial em branco; movimentos com `"E"`. Sem
+    isso, o `xFilial` devolveria a filial do primeiro registro e o pedido da filial 02 seria
+    achado na 01.
+  - Campos lidos no fonte e ausentes do catalogo entram nos registros em branco/zero. No
+    `--mvc1`/`--api`, a tabela do projeto prevalece sobre a comum de mesmo alias.
+- **Validacao:** `tests/test_mock_scan.py` (consulta real: `MsSeek` + `PadR(TamSX3)`, laco na
+  SC6, `Posicione` na SA1, nota na SF2, filial 01 e 02) e `tests/test_mvc1_scaffold.py`
+  (tabelas no `--mvc1`, `--table SA1` sem repetir). Suite: 245 testes.
+- **Fora daqui:** `Str(n, nTam, nDec)` ignora largura e decimais (`Str(7898, 12, 2)` da
+  `7898`); anotado no TODO.

@@ -87,6 +87,7 @@ IDs literais de `GetValue('SUBMODELO', 'CAMPO')` tambem sao comparados aos IDs d
 | `sql_runtime.py` | `BeginSql`, `TCGenQry`, `MPSysOpenQuery`: SQL executado num SQLite em memoria com as tabelas do mock |
 | `execauto_runtime.py` | `MSExecAuto` com a MATA410 gravando SC5/SC6 em memoria |
 | `mock_scan.py` | Le os fontes da pasta e monta o `mock.jsonc` do `--init` ja preenchido |
+| `common_tables.py` | Tabelas comuns (SM0, SA1, SB1, SC5, SC6...) com registros de exemplo para todo mock gerado |
 | `scaffold.py` | Gera projetos MVC1 e de API, README, AGENTS, `.gitignore` e a skill `monasteiro` |
 | `rest_runtime.py` | Rotas REST TLPP (anotacoes + `oRest`), `cenariosApi`, cliente `FWRest` e `respostasHttp` |
 | `pyproject.toml` | Empacotamento e comando instalavel |
@@ -382,3 +383,11 @@ as tabelas do mock ficam em memoria entre requisicoes. Testado com o GAP013 via 
 validacao 200, inclusao 201 (pedido 000401), reenvio 200 `existente`, revisao 2 200
 `atualizado`, sem tenant 400, 404, 405 com `Allow`, fora do prefixo 404; com `--persist`,
 o servidor reiniciado reconhece o pedido gravado antes.
+
+## Tabelas comuns no mock gerado (10/12/2026)
+
+`common_tables.py` tem SM0, SA1, SA2, SB1, SE4, SF4, SC5, SC6, SF2 e SD2 com registros de
+exemplo coerentes (pedido 000001 com tres itens, 000002 faturado, 000003 so na filial 02).
+`mock_scan.table_items` poe essas tabelas em todo mock do `--init` (com ou sem fontes) e
+`append_common_tables` as acrescenta ao `--mvc1`/`--api`. Ver ADR-081.
+

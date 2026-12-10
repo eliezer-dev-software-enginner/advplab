@@ -98,6 +98,14 @@ class Mvc1ScaffoldTests(unittest.TestCase):
     def test_default_table(self):
         self.assertEqual(0, self.invoke('--mvc1'))
         self.assertTrue(Path('Fontes/ZA1MVC.prw').exists())
+        tables = Fixture.from_file(Path('mock.jsonc')).tabelas
+        self.assertEqual(['ZA1', 'SM0', 'SA1', 'SA2', 'SB1', 'SE4', 'SF4', 'SC5', 'SC6', 'SF2', 'SD2'], list(tables))
+        self.assertEqual(3, len(tables['SC5']['registros']))
+
+    def test_standard_table_is_not_repeated(self):
+        self.assertEqual(0, self.invoke('--mvc1', '--table', 'SA1'))
+        data = Fixture.read_data(Path('mock.jsonc'))
+        self.assertEqual(1, sum('SA1' in item for item in data['tabelas']))
 
     def test_existing_files_are_preserved_without_partial_output(self):
         for name, other in [('Fontes/ZA4MVC.prw', 'mock.jsonc'),
