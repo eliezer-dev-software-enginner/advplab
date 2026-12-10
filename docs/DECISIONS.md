@@ -675,5 +675,5 @@ passou a ler mensagens de
 - **Validacao:** `tests/test_mock_scan.py` (consulta real: `MsSeek` + `PadR(TamSX3)`, laco na
   SC6, `Posicione` na SA1, nota na SF2, filial 01 e 02) e `tests/test_mvc1_scaffold.py`
   (tabelas no `--mvc1`, `--table SA1` sem repetir). Suite: 245 testes.
-- **Fora daqui:** `Str(n, nTam, nDec)` ignora largura e decimais (`Str(7898, 12, 2)` da
-  `7898`); anotado no TODO.
+- **Fora daqui:** `Str(n, nTam, nDec)` ignorava largura e decimais (`Str(7898, 12, 2)` dava
+  `7898`); corrigido no LivrePL no mesmo dia.
