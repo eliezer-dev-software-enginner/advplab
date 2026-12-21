@@ -430,6 +430,10 @@ def _scan_http(scan, code):
                     scan.http.append(item)
 
 
+TABLES_COMMENT = ("Tabelas comuns com dados de exemplo e as tabelas usadas pelos fontes, "
+                  "com registros simulados.")
+
+
 def _sample_record(alias, fields):
     record = {}
     prefix = alias[1:] if alias.startswith("S") else alias
@@ -450,11 +454,62 @@ def _dump(value):
     return json.dumps(value, ensure_ascii=False)
 
 
-def _table(alias, fields, record):
-    """Uma tabela com um campo por linha e o registro modelo numa linha."""
+def _table(alias, fields, records, sharing=None):
+    """Uma tabela com um campo por linha e um registro por linha."""
     inner = ",\n".join(f"        {_dump(field)}" for field in fields)
-    return (f'{{"{alias}": {{\n      "campos": [\n{inner}\n      ],\n'
-            f'      "registros": [\n        {_dump(record)}\n      ]\n    }}}}')
+    rows = ",\n".join(f"        {_dump(record)}" for record in records)
+    head = f'      "compartilhamento": {_dump(sharing)},\n' if sharing else ""
+    return (f'{{"{alias}": {{\n{head}      "campos": [\n{inner}\n      ],\n'
+            f'      "registros": [\n{rows}\n      ]\n    }}}}')
+
+
+def table_items(tables, skip=()):
+    """Itens da secao "tabelas": as tabelas comuns (common_tables) sempre, com registros de
+    exemplo e os campos extras lidos nos fontes; depois as demais tabelas dos fontes.
+    skip: aliases que o chamador declara por conta propria (a tabela de --mvc1/--api)."""
+    from common_tables import COMMON_TABLES
+
+    items = []
+    for alias, spec in COMMON_TABLES.items():
+        if alias in skip:
+            continue
+        fields = [dict(field) for field in spec["campos"]]
+        known = {field["nome"] for field in fields}
+        extras = sorted(set(tables.get(alias, ())) - known)
+        fields += [{"nome": name, "tipo": "N" if _NUMERIC_FIELD.search(name) else "C"} for name in extras]
+        records = [dict(record, **{name: 0 if _NUMERIC_FIELD.search(name) else "" for name in extras})
+                   for record in spec["registros"]]
+        items.append((f"{alias}: tabela comum com dados de exemplo: {spec['descricao']}",
+                      _table(alias, fields, records, spec.get("compartilhamento"))))
+    for alias in sorted(tables):
+        if alias in COMMON_TABLES:
+            continue
+        fields = tables[alias]
+        if fields:
+            record = _sample_record(alias, fields)
+            fields_spec = [{"nome": name, "tipo": "N" if isinstance(value, int) else "C"}
+                           for name, value in record.items()]
+            items.append((f"{alias}: campos lidos nos fontes e um registro modelo",
+                          _table(alias, fields_spec, [record])))
+        else:
+            items.append((f"{alias}: nenhum campo lido diretamente; inclua registros se precisar",
+                          _dump({alias: {"registros": []}})))
+    return items
+
+
+def append_common_tables(fixture_text, own_table):
+    """Acrescenta as tabelas comuns ao fim da secao "tabelas" de um mock gerado por
+    json.dumps(indent=2) (--mvc1, --api), sem repetir a tabela do proprio projeto."""
+    start = fixture_text.index('  "tabelas": [\n')
+    end = fixture_text.index("\n  ],\n", start)
+    extra = "".join(f",\n    // {comment}\n    {value}" for comment, value in table_items({}, skip={own_table}))
+    return fixture_text[:end] + extra + fixture_text[end:]
+
+
+def section_text(name, comment, items, last=False):
+    lines = []
+    _section(lines, name, comment, items, last)
+    return "\n".join(lines)
 
 
 def _section(lines, name, comment, items, last=False):
@@ -481,19 +536,7 @@ def render_mock(scan):
                _dump({name: value if value is not None else ""}))
               for name, value in sorted(scan.parameters.items())])
 
-    table_items = []
-    for alias in sorted(scan.tables):
-        fields = scan.tables[alias]
-        if fields:
-            record = _sample_record(alias, fields)
-            fields_spec = [{"nome": name, "tipo": "N" if isinstance(value, int) else "C"}
-                           for name, value in record.items()]
-            table_items.append((f"{alias}: campos lidos nos fontes e um registro modelo",
-                                _table(alias, fields_spec, record)))
-        else:
-            table_items.append((f"{alias}: nenhum campo lido diretamente; inclua registros se precisar",
-                                _dump({alias: {"registros": []}})))
-    _section(lines, "tabelas", "Tabelas usadas pelos fontes, com registros simulados.", table_items)
+    _section(lines, "tabelas", TABLES_COMMENT, table_items(scan.tables))
 
     function_items = [(None, _dump({"FwGetUserName": "Usuario Teste"}))]
     calls = {key: entry for key, entry in scan.calls.items() if key != "FWGETUSERNAME"}

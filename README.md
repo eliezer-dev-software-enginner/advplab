@@ -160,7 +160,7 @@ O comando cria `mock.jsonc` na pasta atual com todas as secoes comentadas. Quand
 | Secao | O que entra |
 |---|---|
 | `parametros` | cada `GetMV`/`SuperGetMV`/`GetNewPar`, com o valor padrao do fonte quando ele e literal |
-| `tabelas` | cada alias usado (`SC5->`, `xFilial("SC5")`, `RetSqlName`, `DbSelectArea`, `%table:%`, `TamSX3("C5_NUM")`), com os campos lidos, o campo de filial e um registro modelo |
+| `tabelas` | as tabelas comuns com dados de exemplo (abaixo) e cada outro alias usado (`SC5->`, `xFilial("SC5")`, `RetSqlName`, `DbSelectArea`, `%table:%`, `TamSX3("C5_NUM")`), com os campos lidos, o campo de filial e um registro modelo |
 | `funcoes` | funcoes chamadas que nao estao nos fontes da pasta nem no AdvPLab (as `U_` de outros fontes da pasta sao carregadas, como no RPO); argumentos passados com `@` viram `referencias`; `Aviso` recebe o botao 1 |
 | `ambiente` | `cEmpAnt`, `cFilAnt`, `dDataBase` e as variaveis publicas lidas (`ParamIXB`, `Inclui`, `Altera`, `aRotina`, `__cUserId`, `oMainWnd`, `MV_PAR01`...) |
 | `dialogos` | cada `DEFINE MSDIALOG`, com as variaveis de `MSGET`/`COMBOBOX`/`CHECKBOX` e a do botao de confirmar |
@@ -177,6 +177,29 @@ A leitura e textual e tambem funciona em fontes que o AdvPLab ainda nao executa.
 ```powershell
 advplab -run rotina.prw
 ```
+
+#### Tabelas comuns com dados de exemplo
+
+Todo mock gerado (`--init`, com ou sem fontes, `--mvc1` e `--api`) ja traz estas tabelas
+preenchidas, com dados coerentes entre si (`common_tables.py`):
+
+| Tabela | Registros |
+|---|---|
+| `SM0` | empresa 01, filiais 01 (matriz) e 02 |
+| `SA1` | clientes 000001 a 000003, loja 01 (000003 bloqueado) |
+| `SA2` | fornecedores 000001 e 000002 |
+| `SB1` | produtos PA0001 a PA0003 e o servico SV0001 |
+| `SE4` | condicoes 001 (a vista) e 002 (30/60) |
+| `SF4` | TES 001 (entrada) e 501 (saida) |
+| `SC5`/`SC6` | pedido 000001 em aberto com tres itens (total 7.898,00), 000002 faturado e 000003 so na filial 02 |
+| `SF2`/`SD2` | nota 000000001 serie 1 do pedido 000002 |
+
+Os campos trazem `tipo`, `tamanho`, `decimais` e `titulo` (para `TamSX3`, `PadR` e browse);
+datas em `AAAA-MM-DD`. Cadastros sao compartilhados (`"compartilhamento": "C"`, filial em
+branco) e movimentos exclusivos (`"E"`), entao `xFilial` responde como no Protheus. Um campo
+lido no fonte que nao esta na tabela comum entra em branco (ou zero) em todos os registros.
+No `--mvc1`/`--api` com `--table` de uma tabela comum, vale a tabela do projeto. Apague ou
+ajuste os registros a vontade: o mock e seu.
 
 Se `mock.jsonc` ja existir, `--init` informa o erro e preserva seu conteudo. O comando da CLI é `advplab`. Para atualizar uma instalacao existente, execute `pipx install --force --editable .` na pasta deste repositorio.
 

@@ -26,6 +26,8 @@
   `U_` de outros fontes da pasta; GAP013 validado de ponta a ponta (26/11/2026, ADR-069 a 072).
 - [ ] Outras rotinas automaticas (MATA010, MATA030, MATA103...) quando aparecerem num caso real.
 - [ ] `TCQuery` (comando) e `%Order:%` no `BeginSql`.
+- [x] `Str(n, nTam, nDec)` com largura, decimais e alinhamento do AdvPL — corrigido no LivrePL
+      em 10/12/2026.
 - [x] FAT010 validada de ponta a ponta: expressoes em alias, `R_E_C_N_O_`, chave de indice
   com tamanho, transacao com `Break`, funcoes de area e dicionario (26/11/2026, ADR-073 a 075).
 - [ ] `DbAppend`, `DbRecall` e `Alias(n)` por numero de area.

@@ -78,6 +78,33 @@ APOIO = 'User Function ZAPOIO()\nReturn .T.\n'
 OUTRO = 'User Function ZOUTRO()\nReturn .T.\n'
 
 
+PEDIDO = """#include "protheus.ch"
+User Function ZPED(cNum)
+    Local nTotal := 0
+    Local nItens := 0
+    Local cChave := ""
+    Local cNome := ""
+    SC5->(DbSetOrder(1))
+    If !SC5->(MsSeek(xFilial("SC5") + PadR(cNum, TamSX3("C5_NUM")[1])))
+        ConOut("nao achou")
+        Return .F.
+    EndIf
+    cNome := Posicione("SA1", 1, xFilial("SA1") + SC5->C5_CLIENTE + SC5->C5_LOJACLI, "A1_NOME")
+    cChave := xFilial("SC6") + SC5->C5_NUM
+    SC6->(DbSetOrder(1))
+    SC6->(MsSeek(cChave))
+    While !SC6->(Eof()) .And. SC6->(C6_FILIAL + C6_NUM) == cChave
+        nItens++
+        nTotal += SC6->C6_VALOR
+        SC6->(DbSkip())
+    EndDo
+    SF2->(DbSetOrder(1))
+    ConOut(SC5->C5_NUM + "|" + AllTrim(cNome) + "|" + cValToChar(nItens) + "|" + AllTrim(Transform(nTotal, "@E 999,999.99")) + "|" + ;
+        IIf(SF2->(MsSeek(xFilial("SF2") + SC5->C5_NOTA + SC5->C5_SERIE)) .And. !Empty(SC5->C5_NOTA), SF2->F2_DOC, ""))
+Return .T.
+"""
+
+
 class InitScanTests(unittest.TestCase):
     def init(self, files):
         directory = tempfile.TemporaryDirectory()
@@ -105,16 +132,21 @@ class InitScanTests(unittest.TestCase):
         self.assertEqual([{"MV_ZADMIN": "000001"}, {"MV_ZDIAS": 30}, {"MV_ZSEMPAD": ""}], data["parametros"])
 
         tables = {next(iter(item)): item[next(iter(item))] for item in data["tabelas"]}
-        self.assertEqual({"SA1", "SC5", "SC6", "SM0"}, set(tables))
-        self.assertEqual([{"M0_CODFIL": "01", "M0_CODIGO": "01", "M0_ESTENT": ""}], tables["SM0"]["registros"])
-        self.assertEqual([{"C5_FILIAL": "01", "C5_NUM": "", "C5_XSOLIC": ""}], tables["SC5"]["registros"])
+        # tabelas comuns sempre, com registros de exemplo; o campo lido so no fonte entra em branco
+        self.assertEqual({"SM0", "SA1", "SA2", "SB1", "SE4", "SF4", "SC5", "SC6", "SF2", "SD2"}, set(tables))
+        self.assertEqual(["01", "02"], [r["M0_CODFIL"] for r in tables["SM0"]["registros"]])
+        self.assertEqual(["000001", "000002", "000003"], [r["C5_NUM"] for r in tables["SC5"]["registros"]])
+        self.assertTrue(all(r["C5_XSOLIC"] == "" for r in tables["SC5"]["registros"]))
         self.assertIn({"nome": "C5_XSOLIC", "tipo": "C"}, tables["SC5"]["campos"])
+        self.assertEqual("E", tables["SC5"]["compartilhamento"])
+        self.assertEqual("C", tables["SA1"]["compartilhamento"])
 
         functions = {next(iter(item)): item[next(iter(item))] for item in data["funcoes"]}
         self.assertEqual({"retorno": None, "referencias": {"2": None}}, functions["U_ZEXTERNA"])
         self.assertNotIn("U_ZOUTRO", functions)  # definida em OUTRO.prw: carregada da pasta, como no RPO
         self.assertNotIn("TamSX3", functions)  # simulada a partir de "campos"
-        self.assertIn({"nome": "C6_VALOR", "tipo": "N"}, tables["SC6"]["campos"])
+        self.assertIn({"nome": "C6_VALOR", "tipo": "N", "tamanho": 14, "decimais": 2, "titulo": "Vlr.Total"},
+                      tables["SC6"]["campos"])
         self.assertEqual(1, functions["Aviso"])
         self.assertEqual("Usuario Teste", functions["FwGetUserName"])  # sem duplicar o padrao
         for absent in ("U_ZAPOIO", "Deleted", "FieldPos", "MsgYesNo", "ConOut", "Confirma",
@@ -148,6 +180,23 @@ class InitScanTests(unittest.TestCase):
         self.assertIn("// Valores consultados por GetMV().", text)
         self.assertNotIn("Lidos", output)
         self.assertEqual([], data["parametros"])
+        self.assertEqual(10, len(data["tabelas"]))  # tabelas comuns tambem no modelo
+
+    def test_common_tables_answer_a_real_query(self):
+        """Pedido 000001 com tres itens e cliente na SA1; 000003 so na filial 02."""
+        root, _, _, _ = self.init({"ZPED.prw": PEDIDO})
+        for filial, numero, esperado in (("01", "000001", "000001|MERCADO BOM PRECO LTDA|3|7.898,00|"),
+                                         ("01", "000002", "000002|DISTRIBUIDORA NORTE SA|1|899,00|000000001"),
+                                         ("01", "000003", "nao achou"),
+                                         ("02", "000003", "000003|JOAO DA SILVA|1|3.500,00|")):
+            path = root / "mock.jsonc"
+            text = path.read_text(encoding="utf-8")
+            path.write_text(text.replace('{"CFILANT": "01"}', '{"CFILANT": "%s"}' % filial)
+                            .replace('{"CFILANT": "02"}', '{"CFILANT": "%s"}' % filial), encoding="utf-8")
+            output = io.StringIO()
+            with contextlib.redirect_stdout(output):
+                self.assertEqual(0, main(["-run", "ZPED.prw", "ZPED", "--arg", numero]))
+            self.assertIn(esperado, output.getvalue(), (filial, numero))
 
 
 if __name__ == "__main__":

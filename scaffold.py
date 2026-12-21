@@ -3,6 +3,7 @@ import re
 from pathlib import Path
 
 from fixture_runtime import FixtureError
+from mock_scan import append_common_tables
 
 
 MVC1_SOURCE = '''#Include "TOTVS.CH"
@@ -392,7 +393,7 @@ def create_mvc1(table='ZA1', legendas=False):
     }
     comments = {
         'parametros': 'Valores consultados por GetMV().',
-        'tabelas': 'Campos de exemplo: ajuste ao SX3 da tabela real.',
+        'tabelas': 'Campos de exemplo: ajuste ao SX3 da tabela real. Depois, tabelas comuns com dados de exemplo.',
         'funcoes': 'Retornos simulados de funcoes; ajuste ao cenario local.',
         'ambiente': 'Data, hora e diretorio deterministas; nao representam o Protheus real.',
         'dialogos': 'Respostas de dialogos simulados.',
@@ -403,6 +404,7 @@ def create_mvc1(table='ZA1', legendas=False):
     fixture_text = json.dumps(fixture, indent=2, ensure_ascii=False) + '\n'
     for key, comment in comments.items():
         fixture_text = fixture_text.replace(f'  "{key}":', f'  // {comment}\n  "{key}":', 1)
+    fixture_text = append_common_tables(fixture_text, table)
     created = []
     created_directories = []
     try:
@@ -858,7 +860,7 @@ def create_api(table='ZA1'):
     }
     comments = {
         'parametros': 'Valores consultados por GetMV().',
-        'tabelas': 'Campos e indice de exemplo: ajuste ao SX3/SIX da tabela real.',
+        'tabelas': 'Campos e indice de exemplo: ajuste ao SX3/SIX da tabela real. Depois, tabelas comuns com dados de exemplo.',
         'funcoes': 'Retornos simulados de funcoes; ajuste ao cenario local.',
         'ambiente': 'Data, hora e diretorio deterministas; nao representam o Protheus real.',
         'dialogos': 'Respostas de dialogos simulados.',
@@ -872,6 +874,7 @@ def create_api(table='ZA1'):
     fixture_text = json.dumps(fixture, indent=2, ensure_ascii=False) + '\n'
     for key, comment in comments.items():
         fixture_text = fixture_text.replace(f'  "{key}":', f'  // {comment}\n  "{key}":', 1)
+    fixture_text = append_common_tables(fixture_text, table)
     created = []
     created_directories = []
     try:

@@ -65,7 +65,11 @@ def init_mock(root):
 
     builtins = FixtureInterpreter(Program([], [], []), fixture=Fixture()).builtins
     content, scan = build_mock(root, builtins)
-    return (content, scan) if content is not None else (INIT_FIXTURE, None)
+    if content is not None:
+        return content, scan
+    from mock_scan import TABLES_COMMENT, section_text, table_items
+    tables = section_text("tabelas", TABLES_COMMENT, table_items({}))
+    return INIT_FIXTURE.replace('  // Tabelas, campos e registros simulados.\n  "tabelas": [],', tables, 1), None
 
 
 def main(argv=None):
