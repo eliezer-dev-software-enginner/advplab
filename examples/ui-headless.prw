@@ -1,3 +1,4 @@
+#Include "protheus.ch"
 User Function UiHeadless()
     Local oDlg := Nil
 

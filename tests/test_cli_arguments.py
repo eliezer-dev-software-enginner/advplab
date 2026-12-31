@@ -16,7 +16,7 @@ class CliArgumentsTests(unittest.TestCase):
                 os.chdir(directory)
                 Path("Fontes").mkdir()
                 Path("Fontes/Utils.prw").write_text(
-                    'User Function Soma(cValor)\n? Val(cValor) + 1\nReturn NIL\n',
+                    '#Include "protheus.ch"\nUser Function Soma(cValor)\n? Val(cValor) + 1\nReturn NIL\n',
                     encoding="utf-8",
                 )
                 Path("mock.jsonc").write_text(

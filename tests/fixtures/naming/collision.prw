@@ -1,3 +1,4 @@
+#Include "protheus.ch"
 Function AtualizaCadastroCliente()
 Return 1
 

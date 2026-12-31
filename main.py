@@ -209,7 +209,10 @@ def main(argv=None):
                     or args.arg or args.tds_config or args.tds_cli or args.include or args.compile_order
                     or args.dry_run):
                 raise FixtureError("--serve aceita somente --fixture, --persist, --port, --host, --prefix e --name-profile")
-            from executor import _project_root, default_name_profile, discover_fixture, warn_truncated_names
+            from executor import (
+                _project_root, default_name_profile, discover_fixture,
+                require_main_include, warn_truncated_names,
+            )
             from fixture_runtime import Fixture, SourceUnitError
             from rest_server import RestServer, load_server_units, serve
             target = Path(args.serve).resolve()
@@ -218,6 +221,7 @@ def main(argv=None):
             fixture = Fixture.from_file(fixture_path)
             try:
                 units = load_server_units(target, fixture, _project_root(probe, fixture_path))
+                require_main_include(units)
                 profile = args.name_profile or (
                     "modern" if any(default_name_profile(path) == "modern" for path, _ in units)
                     else "legacy10")

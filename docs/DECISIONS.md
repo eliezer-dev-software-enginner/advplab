@@ -711,3 +711,32 @@ passou a ler mensagens de
 - **Limite:** o perfil e um so por execucao; um `.prw` que carrega um `.tlpp` corta os nomes dos dois.
 - **Validacao:** `tests/test_name_profiles.py`, suite completa e comparacao dos dois perfis nos
   fontes locais.
+
+## ADR-084 — Erro para User Function sem o include que a define
+
+- **Data:** 31/12/2026
+- **Estado:** Aceita
+- **Contexto:** Um `.prw` com o `#Include "protheus.ch"` comentado rodava, porque o LivrePL
+  reconhece `User Function` na gramatica. No Protheus o comando e um `#xtranslate` do
+  `protheus.ch` (`USER Function <cNome> => Function U_<cNome>`). O Eliezer pediu erro.
+- **Decisao:**
+  - Os includes aceitos foram levantados nos `.ch` da TOTVS: `protheus.ch`, `rwmake.ch` e
+    `sigawin.ch` definem o comando; `totvs.ch`, `prtopdef.ch`, `protdef.ch`, `axsdef.ch`,
+    `prbtvdef.ch` e `prctrdef.ch` os incluem. Includes na pasta do fonte sao seguidos.
+  - A regra fica no AdvPLab, na carga de arquivos; o LivrePL continua aceitando o comando.
+  - `.tlpp` fica de fora: os `.th` do TLPP nao definem o comando, que e nativo.
+- **Limite:** `CRLF`, `Default` e outros comandos do `protheus.ch` ainda sao aceitos sem include
+  em fontes que so tem `Function`/`Static Function`. O erro nao foi conferido num AppServer.
+- **Validacao:** `tests/test_required_include.py`; fontes de teste e exemplos sem include corrigidos.
+
+## ADR-085 — Include principal obrigatorio em todo `.prw`
+
+- **Data:** 31/12/2026
+- **Estado:** Aceita (amplia a ADR-084)
+- **Contexto:** Com a ADR-084, um fonte so com `Static Function` que usasse `CRLF` ou `Default`
+  sem include ainda rodava aqui e podia falhar no Protheus. O Eliezer pediu que o include seja
+  obrigatorio.
+- **Decisao:** `require_main_include` exige um dos includes da ADR-084 em todo fonte que nao seja
+  `.tlpp`. Para `Function`/`Static Function` puras e uma convencao do AdvPLab, nao uma regra do
+  compilador.
+- **Validacao:** `tests/test_required_include.py`; fontes de teste sem include corrigidos.

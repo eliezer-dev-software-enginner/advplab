@@ -87,7 +87,7 @@ class TestLabNameProfileTests(unittest.TestCase):
 
     def test_legacy_warns_about_truncated_names_and_still_runs(self):
         source = (
-            "// User Function ComentadaLonga()\n"
+            '#Include "protheus.ch" // User Function ComentadaLonga()\n'
             "User Function printOlaABC12345()\n"
             "ConOut(AuxiliarLonga())\n"
             "Return Nil\n"
@@ -109,13 +109,14 @@ class TestLabNameProfileTests(unittest.TestCase):
 
     def test_names_at_the_limit_do_not_warn(self):
         source = (
+            '#Include "protheus.ch"\n'
             "User Function Oito5678()\nReturn Dez4567890()\n"
             "Static Function Dez4567890()\nReturn 1\n"
         )
         self.assertEqual((0, ""), self.run_cli(source, "-run", "--name-profile", "legacy10")[::2])
 
     def test_modern_does_not_warn(self):
-        source = "User Function printOlaABC12345()\nReturn 1\n"
+        source = '#Include "protheus.ch"\nUser Function printOlaABC12345()\nReturn 1\n'
         self.assertEqual((0, ""), self.run_cli(source, "-run", "--name-profile", "modern")[::2])
 
 
