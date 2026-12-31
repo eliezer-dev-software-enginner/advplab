@@ -17,12 +17,17 @@ from fixture_runtime import (
 )
 from interpreter import AdvPLRuntimeError
 from lexer import LexError
+from naming import NamePolicy
 from parser import ParseError
 from semantic import SemanticError
 
 
 _USER_FUNCTION = re.compile(
     r"(?im)^\s*user\s+function\s+([A-Za-z_][A-Za-z0-9_]*)\s*\("
+)
+_FUNCTION_HEADER = re.compile(
+    r"^[ \t]*(?:(User|Static|Main|Template|Project)[ \t]+)?Function[ \t]+(\w+)",
+    re.I | re.M,
 )
 _USE_PRW = re.compile(
     r"(?im)^\s*//\s*usePrw\s*\(\s*(['\"])([^'\"]+)\1\s*\)\s*$"
@@ -151,6 +156,36 @@ def discover_fixture(source_path):
     )
 
 
+def default_name_profile(source_path):
+    """TLPP aceita nomes longos; os demais fontes seguem o limite historico."""
+    return "modern" if Path(source_path).suffix.lower() == ".tlpp" else "legacy10"
+
+
+def warn_truncated_names(units, name_profile):
+    """Avisa em stderr sobre funcoes que o perfil de nomes corta, sem impedir a execucao."""
+    from mock_scan import blank_strings, strip_comments
+
+    policy = NamePolicy(name_profile)
+    for path, source in units:
+        code = blank_strings(strip_comments(source))
+        for match in _FUNCTION_HEADER.finditer(code):
+            kind, name = match.groups()
+            if (kind or "").upper() == "USER":
+                symbol, full = policy.user_symbol(name), "U_" + name.upper()
+                limit = "8 caracteres, mais o prefixo U_"
+            else:
+                symbol, full = policy.key(name), name.upper()
+                limit = "10 caracteres"
+            if symbol == full:
+                continue
+            line = code.count("\n", 0, match.start()) + 1
+            print(
+                f"[AVISO] {Path(path).name}:{line}: '{name}' tem {len(name)} caracteres e "
+                f"sera cortada para '{symbol}' (limite: {limit})",
+                file=sys.stderr,
+            )
+
+
 def execute_source(source, fixture, entry=None, source_name="<memoria>",
                    name_profile="modern"):
     entry = entry or discover_entry(source)
@@ -164,16 +199,19 @@ def execute_source(source, fixture, entry=None, source_name="<memoria>",
 
 
 def execute_file(source_path, fixture_path=None, entry=None, args=None,
-                 name_profile="modern", mvc_case=None, persist=False, preview=False,
-                 api_case=None):
+                 name_profile=None, mvc_case=None, persist=False, preview=False,
+                 api_case=None, warn_names=True):
     source_path = Path(source_path).resolve()
     if not source_path.is_file():
         raise FixtureError(f"Fonte PRW nao encontrado: '{source_path}'")
+    name_profile = name_profile or default_name_profile(source_path)
     fixture_path = Path(fixture_path).resolve() if fixture_path else discover_fixture(source_path)
     fixture = Fixture.from_file(fixture_path)
     source_units = resolve_project_units(
         discover_source_units(source_path), _project_root(source_path, fixture_path), fixture.funcoes)
     source = source_units[0][1]
+    if warn_names:
+        warn_truncated_names(source_units, name_profile)
     try:
         entry = entry or discover_entry(source)
         return run_sources(
@@ -198,7 +236,7 @@ def execute_file(source_path, fixture_path=None, entry=None, args=None,
         raise SourceValidationError(source_path, source, exc) from exc
 
 
-def execute_api_cases(source_path, fixture_path=None, name_profile="modern"):
+def execute_api_cases(source_path, fixture_path=None, name_profile=None):
     """Roda todos os cenarios de cenariosApi, cada um com o mock original."""
     source_path = Path(source_path).resolve()
     if not source_path.is_file():
@@ -208,10 +246,10 @@ def execute_api_cases(source_path, fixture_path=None, name_profile="modern"):
     if not names:
         raise FixtureError(f"Nenhum cenario em 'cenariosApi' de '{resolved_fixture}'")
     failures = []
-    for name in names:
+    for index, name in enumerate(names):
         try:
             execute_file(source_path, fixture_path=resolved_fixture,
-                         name_profile=name_profile, api_case=name)
+                         name_profile=name_profile, api_case=name, warn_names=index == 0)
         except (FixtureError, AdvPLRuntimeError) as exc:
             failures.append(name)
             print(f"[API] {name}: FALHOU - {exc}")
@@ -221,10 +259,11 @@ def execute_api_cases(source_path, fixture_path=None, name_profile="modern"):
     return len(names)
 
 
-def validate_file(source_path, fixture_path=None, name_profile="modern"):
+def validate_file(source_path, fixture_path=None, name_profile=None):
     source_path = Path(source_path).resolve()
     if not source_path.is_file():
         raise FixtureError(f"Fonte PRW nao encontrado: '{source_path}'")
+    name_profile = name_profile or default_name_profile(source_path)
     resolved_fixture = None
     if fixture_path:
         resolved_fixture = Path(fixture_path).resolve()
@@ -239,6 +278,7 @@ def validate_file(source_path, fixture_path=None, name_profile="modern"):
     source_units = resolve_project_units(
         discover_source_units(source_path), _project_root(source_path, resolved_fixture), fixture.funcoes)
     source = source_units[0][1]
+    warn_truncated_names(source_units, name_profile)
     try:
         program = compile_sources(
             source_units, fixture=fixture, name_profile=name_profile

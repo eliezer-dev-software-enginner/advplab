@@ -909,7 +909,7 @@ class FixtureInterpreter(Interpreter):
         )
         # Constantes de include usadas sem #define no fonte, com os valores dos includes da
         # TOTVS: fileio.ch (FO_*, FS_*), prconst.ch (CONTROL_ALIGN_*) e colors.ch (CLR_*).
-        self.globals.update({
+        constants = {
             "FO_READ": 0, "FO_WRITE": 1, "FO_READWRITE": 2, "FO_COMPAT": 0,
             "FO_EXCLUSIVE": 16, "FO_DENYWRITE": 32, "FO_DENYREAD": 48, "FO_DENYNONE": 64,
             "FO_SHARED": 64, "FS_SET": 0, "FS_RELATIVE": 1, "FS_END": 2,
@@ -921,15 +921,18 @@ class FixtureInterpreter(Interpreter):
             "CLR_LIGHTGRAY": 12632256, "CLR_GRAY": 8421504, "CLR_HBLUE": 16711680,
             "CLR_HGREEN": 65280, "CLR_HCYAN": 16776960, "CLR_HRED": 255,
             "CLR_HMAGENTA": 16711935, "CLR_YELLOW": 65535, "CLR_WHITE": 16777215,
-        })
+            "MODEL_OPERATION_INSERT": 3,
+        }
+        constants.update({name.upper(): value for name, value in self.fixture.ambiente.items()})
+        # No Protheus sao #define, trocados antes de compilar: o limite de nomes nao os corta.
+        # Cortadas, todas as CONTROL_ALIGN_* seriam o mesmo simbolo.
+        self._full_names = {name: value for name, value in constants.items()
+                            if self.name_policy.key(name) != name}
+        self.globals.update({name: value for name, value in constants.items()
+                             if name not in self._full_names})
         self.globals["DDATABASE"] = AdvPLDate.from_iso(self.fixture.get_environment(
             "DDATABASE", default="2026-09-22"
         ))
-        self.globals[self.name_policy.key("MODEL_OPERATION_INSERT")] = 3
-        self.globals.update({
-            self.name_policy.key(name): value
-            for name, value in self.fixture.ambiente.items()
-        })
         self.globals["DDATABASE"] = AdvPLDate.from_iso(self.globals["DDATABASE"])
 
     def _field_alias(self, name):
@@ -958,6 +961,9 @@ class FixtureInterpreter(Interpreter):
             if not self._current_alias:
                 raise AdvPLRuntimeError(f"Campo '{name}' sem alias selecionado")
             return self._get_alias(self._current_alias).field(name)
+        upper = name.upper()
+        if upper in self._full_names and self.name_policy.key(name) not in self.call_stack[-1].locals:
+            return self._full_names[upper]
         return super().lookup(name)
 
     def assign_existing(self, name, value):
@@ -971,6 +977,7 @@ class FixtureInterpreter(Interpreter):
                 raise AdvPLRuntimeError(f"Alias '{self._current_alias}' sem registro corrente")
             alias.records[alias.position][name.upper()] = value
             return
+        self._full_names.pop(name.upper(), None)
         return super().assign_existing(name, value)
 
     def assign_target(self, target, value):
@@ -2995,7 +3002,7 @@ def compile_sources(source_units, fixture=None, name_profile="modern"):
         if function.kind == "USER"
     )
     allowed_functions.update(class_.name.upper() for class_ in combined.classes)
-    allowed_globals = set(supported_runtime.globals)
+    allowed_globals = set(supported_runtime.globals) | set(supported_runtime._full_names)
     for alias_name, table in fixture.tabelas.items():
         if isinstance(table, dict):
             allowed_globals.update(
