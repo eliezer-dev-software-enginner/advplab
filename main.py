@@ -125,8 +125,8 @@ def main(argv=None):
     parser.add_argument("--persist", action="store_true",
                         help="carrega e salva registros em state.json junto da fixture (somente -run)")
     parser.add_argument(
-        "--name-profile", choices=("modern", "legacy10"), default="modern",
-        help="regras de identificadores (padrao: modern)",
+        "--name-profile", choices=("modern", "legacy10"),
+        help="regras de identificadores (padrao: legacy10; modern para .tlpp)",
     )
     parser.add_argument(
         "--args-json",
@@ -154,7 +154,7 @@ def main(argv=None):
             if (args.fixture or args.entry or args.mvc_case or args.api_case or args.api_all or args.persist or
                     args.args_json is not None or args.tds_config or args.tds_cli or
                     args.include or args.compile_order or args.dry_run or
-                    args.name_profile != 'modern'):
+                    args.name_profile is not None):
                 raise FixtureError("--mvc1 nao aceita opcoes de execucao ou compilacao")
             source, fixture, readme = create_mvc1(args.table if args.table is not None else 'ZA1', legendas=args.legendas)
             source_name = source.relative_to(Path.cwd()).as_posix()
@@ -168,7 +168,7 @@ def main(argv=None):
             if (args.fixture or args.entry or args.mvc_case or args.api_case or args.api_all
                     or args.persist or args.args_json is not None or args.tds_config
                     or args.tds_cli or args.include or args.compile_order or args.dry_run
-                    or args.name_profile != 'modern'):
+                    or args.name_profile is not None):
                 raise FixtureError("--api nao aceita opcoes de execucao ou compilacao")
             source, client, fixture, readme = create_api(
                 args.table if args.table is not None else 'ZA1'
@@ -209,7 +209,7 @@ def main(argv=None):
                     or args.arg or args.tds_config or args.tds_cli or args.include or args.compile_order
                     or args.dry_run):
                 raise FixtureError("--serve aceita somente --fixture, --persist, --port, --host, --prefix e --name-profile")
-            from executor import _project_root, discover_fixture
+            from executor import _project_root, default_name_profile, discover_fixture, warn_truncated_names
             from fixture_runtime import Fixture, SourceUnitError
             from rest_server import RestServer, load_server_units, serve
             target = Path(args.serve).resolve()
@@ -218,7 +218,11 @@ def main(argv=None):
             fixture = Fixture.from_file(fixture_path)
             try:
                 units = load_server_units(target, fixture, _project_root(probe, fixture_path))
-                server = RestServer(units, fixture, prefix=args.prefix, name_profile=args.name_profile,
+                profile = args.name_profile or (
+                    "modern" if any(default_name_profile(path) == "modern" for path, _ in units)
+                    else "legacy10")
+                warn_truncated_names(units, profile)
+                server = RestServer(units, fixture, prefix=args.prefix, name_profile=profile,
                                     state_path=fixture_path.parent / "state.json" if args.persist else None,
                                     source_name=str(target))
             except SourceUnitError as exc:

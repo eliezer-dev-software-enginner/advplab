@@ -202,6 +202,7 @@
 
 - **Data:** 23/09/2026
 - **Estado:** Aceita
+- **Atualizacao:** o padrao mudou para `legacy10` em 31/12/2026 (ADR-083).
 - **Contexto:** O limite historico de dez caracteres afeta a identidade de simbolos, nao apenas a camada simulada do Protheus.
 - **Decisao:** Expor `--name-profile modern|legacy10` em validacao e execucao e delegar a politica ao LivrePL. A validacao semantica do TestLab usa a mesma chave normalizada, incluindo funcoes de fixture.
 - **Consequencias:** Nao ha regras de truncamento independentes nos dois projetos; o padrao moderno preserva a compatibilidade existente.
@@ -677,3 +678,36 @@ passou a ler mensagens de
   (tabelas no `--mvc1`, `--table SA1` sem repetir). Suite: 245 testes.
 - **Fora daqui:** `Str(n, nTam, nDec)` ignorava largura e decimais (`Str(7898, 12, 2)` dava
   `7898`); corrigido no LivrePL no mesmo dia.
+
+## ADR-082 — Aviso de nome cortado no perfil legacy10
+
+- **Data:** 31/12/2026
+- **Estado:** Aceita
+- **Contexto:** Com `--name-profile legacy10`, `User Function printOlaABC12345` rodava sem
+  nenhum sinal de que o simbolo passa a ser `U_PRINTOLA`. So a colisao entre dois nomes
+  aparecia, e o usuario nao percebia que tinha passado do limite.
+- **Decisao:** `executor.warn_truncated_names` emite um `[AVISO]` por funcao cortada, com
+  arquivo, linha e simbolo resultante, em `-run`, `--preview`, `-validate`, `--api-case`,
+  `--api-all` (uma vez) e `--serve`. O corte vem do `NamePolicy` do LivrePL. O aviso sai em
+  stderr e nao altera o codigo de saida: no Protheus o corte tambem nao e erro.
+- **Fora daqui:** variaveis, classes e metodos nao geram aviso; o `modern` continua sem avisos.
+- **Validacao:** `tests/test_name_profiles.py` (aviso, limite exato, comentario e `modern`).
+
+## ADR-083 — `legacy10` como perfil de nomes padrao
+
+- **Data:** 31/12/2026
+- **Estado:** Aceita (substitui o padrao `modern` definido junto do `--name-profile`)
+- **Contexto:** O Eliezer pediu o `legacy10` como padrao: em `.prw` o Protheus corta os nomes,
+  e o aviso so ajuda se aparecer sem opcao extra.
+- **Decisao:**
+  - `executor.default_name_profile`: `modern` quando o fonte de entrada e `.tlpp`, que aceita
+    nomes longos; `legacy10` nos demais. No `--serve`, basta um fonte `.tlpp` para usar `modern`.
+    `--name-profile` prevalece. As funcoes em memoria (`run_source`) continuam em `modern`.
+  - Constantes de include e nomes longos de `ambiente` sao resolvidos pelo nome completo: no
+    Protheus as constantes sao `#define`, e cortadas todas as `CONTROL_ALIGN_*` colidiriam.
+  - Atributos nativos longos (`oError:Description`) foram corrigidos no LivrePL.
+- **Consequencias:** `.prw` com funcoes, classes, metodos ou variaveis que colidem em dez
+  caracteres passam a falhar por padrao; `--name-profile modern` volta ao comportamento antigo.
+- **Limite:** o perfil e um so por execucao; um `.prw` que carrega um `.tlpp` corta os nomes dos dois.
+- **Validacao:** `tests/test_name_profiles.py`, suite completa e comparacao dos dois perfis nos
+  fontes locais.

@@ -514,7 +514,7 @@ Ha ainda entradas que dependem do fonte, sem valor universal para copiar: `RECLO
 FUNCAO                 alternativa posicional a --entry, depois do fonte
 --arg TEXTO            argumento textual; pode repetir
 --args-json ARRAY       argumentos da entrada como array JSON
---name-profile PERFIL    modern (padrao) ou legacy10 (10 caracteres historicos)
+--name-profile PERFIL    legacy10 (padrao, 10 caracteres historicos) ou modern (padrao em .tlpp)
 --mvc-case NOME          executa cenario MVC de inclusao definido no fixture
 --persist                carrega e salva registros no state.json ao lado da fixture
 ```
@@ -563,7 +563,7 @@ advplab -run ZA1MVC.prw --mvc-case incluir-preco-negativo
 
 O `Activate()` do browse chama `ModelDef` no escopo ativo da entrada, preenche o modelo com `dados`, executa o bloco de pos-validacao (`bPost`) e compara `salvou` e, se declarados, `totalRegistros` e `registro` (ultimo registro completo). Uma inclusao aprovada acrescenta o registro ao runtime e, com `--persist`, ao `state.json`; o JSONC nao e alterado. Erro de expectativa retorna codigo `1`. A primeira versao aceita um unico `AddFields`/alias no `MPFormModel`, com campos `C` e `N` declarados na fixture; nao simula a UI, `ViewDef`, persistencia Protheus ou outras operacoes MVC. Sem `--mvc-case`, `-run` conserva o browse headless anterior.
 
-O perfil de nomes e passado ao LivrePL na validacao e na execucao. Use, por exemplo, `advplab -validate rotina.prw --name-profile legacy10` para detectar colisoes de nomes historicos; o padrao `modern` mantem nomes completos. O perfil legado tambem considera `U_` mais oito caracteres para `User Function`.
+O perfil de nomes e passado ao LivrePL na validacao e na execucao. O padrao e `legacy10`, que segue o limite historico de dez caracteres e detecta colisoes de nomes; quando o fonte informado e `.tlpp`, que aceita nomes longos, o padrao e `modern`. Para usar nomes completos num `.prw`, passe `--name-profile modern`. O perfil legado tambem considera `U_` mais oito caracteres para `User Function`. Quando um nome de funcao passa do limite, ele mostra um `[AVISO]` com o nome cortado e continua.
 
 ### Dependencias locais com `usePrw`
 

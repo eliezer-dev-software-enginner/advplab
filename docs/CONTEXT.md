@@ -168,7 +168,7 @@ Mudancas novas atualizam `docs/CONTEXT.md`, `docs/DECISIONS.md`, `docs/TODO.md` 
 
 - CLI instalavel com `advplab -run arquivo.prw`.
 - Descoberta automatica da primeira `User Function` e de `mock.jsonc` nos diretorios pais, com fallback para o nome antigo.
-- `--name-profile modern|legacy10` seleciona a politica de nomes do LivrePL tanto em `-validate` quanto em `-run`; `modern` e o padrao.
+- `--name-profile modern|legacy10` seleciona a politica de nomes do LivrePL tanto em `-validate` quanto em `-run`; `legacy10` e o padrao, exceto quando o fonte de entrada e `.tlpp` (`modern`). No `legacy10`, nomes de funcao acima do limite geram `[AVISO]` em stderr, sem mudar o codigo de saida (ADR-082).
 - Validacao das tres funcoes do fonte por `-validate`.
 - Execucao de `Z04CON`, `fAskFiltros` e `fGerarExcel` pelo interpretador.
 - Runtime de `FWExecStatement`, alias dinamico, navegacao e `FWBrowse`.

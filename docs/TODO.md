@@ -300,3 +300,7 @@ Status: `[x]` — concluido em 21/09/2026.
 - [x] Adicionar -legendas/--legendas ao gerador MVC1 com status no mock, AddLegend e BrwLegenda; suite completa com 151 testes aprovada (28/10/2026).
 
 - [x] Orientar sobre possivel sessao ativa no Protheus e reconexao pelo VS Code quando nao ha conexao salva valida; testes de sessao aprovados (28/10/2026).
+
+- [x] Avisar no perfil `legacy10` quando o nome da funcao passa do limite (31/12/2026, ADR-082).
+
+- [x] `legacy10` como perfil padrao em `.prw`; `.tlpp` continua em `modern` (31/12/2026, ADR-083).
