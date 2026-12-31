@@ -30,8 +30,9 @@ _FUNCTION_HEADER = re.compile(
     re.I | re.M,
 )
 _INCLUDE = re.compile(r"""^[ \t]*#[ \t]*include[ \t]+["'<]([^"'>\n]+)["'>]""", re.I | re.M)
-# Includes da TOTVS que definem o comando User Function, direto ou por outro include.
-_USER_FUNCTION_INCLUDES = {
+# Includes da TOTVS que definem o comando User Function, direto ou por outro include:
+# qualquer um deles vale como include principal do fonte.
+_MAIN_INCLUDES = {
     "protheus.ch", "totvs.ch", "rwmake.ch", "sigawin.ch", "prtopdef.ch",
     "protdef.ch", "axsdef.ch", "prbtvdef.ch", "prctrdef.ch",
 }
@@ -162,7 +163,7 @@ def discover_fixture(source_path):
     )
 
 
-def _defines_user_function(source, folder, visited=None):
+def _loads_main_include(source, folder, visited=None):
     """Segue tambem os includes proprios do projeto, na pasta do fonte."""
     from mock_scan import strip_comments
 
@@ -170,34 +171,29 @@ def _defines_user_function(source, folder, visited=None):
     local = {path.name.lower(): path for path in folder.iterdir() if path.is_file()}
     for match in _INCLUDE.finditer(strip_comments(source)):
         name = re.split(r"[\\/]", match.group(1).strip())[-1].lower()
-        if name in _USER_FUNCTION_INCLUDES:
+        if name in _MAIN_INCLUDES:
             return True
         if name in local and name not in visited:
             visited.add(name)
-            if _defines_user_function(_read_source(local[name]), folder, visited):
+            if _loads_main_include(_read_source(local[name]), folder, visited):
                 return True
     return False
 
 
-def require_user_function_include(units):
-    """User Function e um comando do protheus.ch: sem o include o Protheus nao compila.
-    Em TLPP o comando e nativo."""
-    from mock_scan import blank_strings, strip_comments
+def require_main_include(units):
+    """Todo fonte ADVPL deve carregar o protheus.ch: dele vem User Function, CRLF, Default...
+    Em TLPP o include principal e outro e User Function e nativo."""
+    from mock_scan import _FUNCTION_DEF, blank_strings, strip_comments
 
     for path, source in units:
         path = Path(path)
-        if path.suffix.lower() == ".tlpp":
+        if path.suffix.lower() == ".tlpp" or _loads_main_include(source, path.resolve().parent):
             continue
         code = blank_strings(strip_comments(source))
-        match = _USER_FUNCTION.search(code)
-        if match is None or _defines_user_function(source, path.resolve().parent):
-            continue
-        line = code.count("\n", 0, match.start(1)) + 1
-        error = SemanticError(
-            f"'User Function {match.group(1)}' exige #Include \"protheus.ch\" ou \"totvs.ch\" no fonte"
-        )
-        error.line = line
-        raise SourceValidationError(path, source, error)
+        match = _FUNCTION_DEF.search(code)
+        line = code.count("\n", 0, match.start()) + 1 if match else 1
+        raise SourceValidationError(path, source, SemanticError(
+            'O fonte precisa de #Include "protheus.ch" ou "totvs.ch"', line=line))
 
 
 def default_name_profile(source_path):
@@ -254,7 +250,7 @@ def execute_file(source_path, fixture_path=None, entry=None, args=None,
     source_units = resolve_project_units(
         discover_source_units(source_path), _project_root(source_path, fixture_path), fixture.funcoes)
     source = source_units[0][1]
-    require_user_function_include(source_units)
+    require_main_include(source_units)
     if warn_names:
         warn_truncated_names(source_units, name_profile)
     try:
@@ -323,7 +319,7 @@ def validate_file(source_path, fixture_path=None, name_profile=None):
     source_units = resolve_project_units(
         discover_source_units(source_path), _project_root(source_path, resolved_fixture), fixture.funcoes)
     source = source_units[0][1]
-    require_user_function_include(source_units)
+    require_main_include(source_units)
     warn_truncated_names(source_units, name_profile)
     try:
         program = compile_sources(

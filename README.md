@@ -687,7 +687,7 @@ SyntaxError: Token inesperado TokenType.NEWLINE (None)
 
 Em um terminal interativo, o erro é exibido em vermelho e o processo termina com código `1`. Defina a variável de ambiente `NO_COLOR` para desativar cores. Saídas redirecionadas e ferramentas sem TTY recebem texto puro automaticamente.
 
-Um `.prw` com `User Function` precisa de `#Include "protheus.ch"` ou `"totvs.ch"` (ou outro include que os carregue): o comando vem desses arquivos e, sem eles, o Protheus nao compila o fonte. `-validate`, `-run`, `--preview` e `--serve` terminam com erro na linha da funcao. Fontes `.tlpp` nao precisam do include.
+Todo `.prw` precisa de `#Include "protheus.ch"` ou `"totvs.ch"` (ou outro include que os carregue): deles vem `User Function`, `CRLF`, `Default` e outros comandos. Sem ele, `-validate`, `-run`, `--preview` e `--serve` terminam com erro. A exigencia em fontes que so tem `Function` ou `Static Function` e uma convencao do AdvPLab. Fontes `.tlpp` nao precisam do include.
 
 Por exemplo, `Local oStmt := Nilo` produz `SemanticError: Variável 'Nilo' não declarada`. `Nil` continua sendo reconhecido normalmente como o literal AdvPL. A atribuição direta a um nome ainda segue a semântica Clipper/AdvPL já adotada pelo LivrePL: `x := 1` pode criar uma variável `PRIVATE` implícita.
 

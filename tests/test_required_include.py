@@ -36,7 +36,7 @@ class RequiredIncludeTests(unittest.TestCase):
                 error = io.StringIO()
                 with self.subTest(action=action), contextlib.redirect_stderr(error):
                     self.assertEqual(1, main([action, str(path)]))
-                self.assertIn("exige #Include", error.getvalue())
+                self.assertIn("precisa de #Include", error.getvalue())
 
     def test_includes_that_define_the_command_are_accepted(self):
         for line in ('#Include "protheus.ch"', "#INCLUDE 'TOTVS.CH'", "#include <rwmake.ch>"):
@@ -49,9 +49,16 @@ class RequiredIncludeTests(unittest.TestCase):
         with self.assertRaises(SourceValidationError):
             self.validate('#Include "meu.ch"\n' + BODY, meu_ch="#define X 1\n")
 
-    def test_tlpp_and_sources_without_user_function_do_not_need_it(self):
+    def test_sources_without_user_function_also_need_it(self):
+        for kind in ("Function", "Static Function"):
+            source = f"{kind} Rotina()\nReturn CRLF\n"
+            with self.subTest(kind=kind):
+                with self.assertRaises(SourceValidationError):
+                    self.validate(source)
+                self.assertEqual(1, self.validate('#Include "protheus.ch"\n' + source))
+
+    def test_tlpp_does_not_need_it(self):
         self.assertEqual(1, self.validate(BODY, name="rotina.tlpp"))
-        self.assertEqual(1, self.validate("Function Rotina()\nReturn Nil\n"))
 
 
 if __name__ == "__main__":

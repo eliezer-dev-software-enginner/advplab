@@ -728,3 +728,15 @@ passou a ler mensagens de
 - **Limite:** `CRLF`, `Default` e outros comandos do `protheus.ch` ainda sao aceitos sem include
   em fontes que so tem `Function`/`Static Function`. O erro nao foi conferido num AppServer.
 - **Validacao:** `tests/test_required_include.py`; fontes de teste e exemplos sem include corrigidos.
+
+## ADR-085 — Include principal obrigatorio em todo `.prw`
+
+- **Data:** 31/12/2026
+- **Estado:** Aceita (amplia a ADR-084)
+- **Contexto:** Com a ADR-084, um fonte so com `Static Function` que usasse `CRLF` ou `Default`
+  sem include ainda rodava aqui e podia falhar no Protheus. O Eliezer pediu que o include seja
+  obrigatorio.
+- **Decisao:** `require_main_include` exige um dos includes da ADR-084 em todo fonte que nao seja
+  `.tlpp`. Para `Function`/`Static Function` puras e uma convencao do AdvPLab, nao uma regra do
+  compilador.
+- **Validacao:** `tests/test_required_include.py`; fontes de teste sem include corrigidos.

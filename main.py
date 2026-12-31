@@ -211,7 +211,7 @@ def main(argv=None):
                 raise FixtureError("--serve aceita somente --fixture, --persist, --port, --host, --prefix e --name-profile")
             from executor import (
                 _project_root, default_name_profile, discover_fixture,
-                require_user_function_include, warn_truncated_names,
+                require_main_include, warn_truncated_names,
             )
             from fixture_runtime import Fixture, SourceUnitError
             from rest_server import RestServer, load_server_units, serve
@@ -221,7 +221,7 @@ def main(argv=None):
             fixture = Fixture.from_file(fixture_path)
             try:
                 units = load_server_units(target, fixture, _project_root(probe, fixture_path))
-                require_user_function_include(units)
+                require_main_include(units)
                 profile = args.name_profile or (
                     "modern" if any(default_name_profile(path) == "modern" for path, _ in units)
                     else "legacy10")
