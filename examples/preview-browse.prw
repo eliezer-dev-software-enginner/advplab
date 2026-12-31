@@ -1,3 +1,4 @@
+#Include "protheus.ch"
 User Function Preview()
     Local oBrowse := FWMBrowse():New()
     oBrowse:SetAlias('T01')

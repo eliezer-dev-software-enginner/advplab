@@ -29,6 +29,12 @@ _FUNCTION_HEADER = re.compile(
     r"^[ \t]*(?:(User|Static|Main|Template|Project)[ \t]+)?Function[ \t]+(\w+)",
     re.I | re.M,
 )
+_INCLUDE = re.compile(r"""^[ \t]*#[ \t]*include[ \t]+["'<]([^"'>\n]+)["'>]""", re.I | re.M)
+# Includes da TOTVS que definem o comando User Function, direto ou por outro include.
+_USER_FUNCTION_INCLUDES = {
+    "protheus.ch", "totvs.ch", "rwmake.ch", "sigawin.ch", "prtopdef.ch",
+    "protdef.ch", "axsdef.ch", "prbtvdef.ch", "prctrdef.ch",
+}
 _USE_PRW = re.compile(
     r"(?im)^\s*//\s*usePrw\s*\(\s*(['\"])([^'\"]+)\1\s*\)\s*$"
 )
@@ -156,6 +162,44 @@ def discover_fixture(source_path):
     )
 
 
+def _defines_user_function(source, folder, visited=None):
+    """Segue tambem os includes proprios do projeto, na pasta do fonte."""
+    from mock_scan import strip_comments
+
+    visited = set() if visited is None else visited
+    local = {path.name.lower(): path for path in folder.iterdir() if path.is_file()}
+    for match in _INCLUDE.finditer(strip_comments(source)):
+        name = re.split(r"[\\/]", match.group(1).strip())[-1].lower()
+        if name in _USER_FUNCTION_INCLUDES:
+            return True
+        if name in local and name not in visited:
+            visited.add(name)
+            if _defines_user_function(_read_source(local[name]), folder, visited):
+                return True
+    return False
+
+
+def require_user_function_include(units):
+    """User Function e um comando do protheus.ch: sem o include o Protheus nao compila.
+    Em TLPP o comando e nativo."""
+    from mock_scan import blank_strings, strip_comments
+
+    for path, source in units:
+        path = Path(path)
+        if path.suffix.lower() == ".tlpp":
+            continue
+        code = blank_strings(strip_comments(source))
+        match = _USER_FUNCTION.search(code)
+        if match is None or _defines_user_function(source, path.resolve().parent):
+            continue
+        line = code.count("\n", 0, match.start(1)) + 1
+        error = SemanticError(
+            f"'User Function {match.group(1)}' exige #Include \"protheus.ch\" ou \"totvs.ch\" no fonte"
+        )
+        error.line = line
+        raise SourceValidationError(path, source, error)
+
+
 def default_name_profile(source_path):
     """TLPP aceita nomes longos; os demais fontes seguem o limite historico."""
     return "modern" if Path(source_path).suffix.lower() == ".tlpp" else "legacy10"
@@ -210,6 +254,7 @@ def execute_file(source_path, fixture_path=None, entry=None, args=None,
     source_units = resolve_project_units(
         discover_source_units(source_path), _project_root(source_path, fixture_path), fixture.funcoes)
     source = source_units[0][1]
+    require_user_function_include(source_units)
     if warn_names:
         warn_truncated_names(source_units, name_profile)
     try:
@@ -278,6 +323,7 @@ def validate_file(source_path, fixture_path=None, name_profile=None):
     source_units = resolve_project_units(
         discover_source_units(source_path), _project_root(source_path, resolved_fixture), fixture.funcoes)
     source = source_units[0][1]
+    require_user_function_include(source_units)
     warn_truncated_names(source_units, name_profile)
     try:
         program = compile_sources(

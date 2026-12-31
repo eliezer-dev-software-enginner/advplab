@@ -234,7 +234,7 @@ class ProjectResolutionTests(unittest.TestCase):
             (root / "mock.jsonc").write_text('{"funcoes": [{"U_SIMULADA": 7}]}')
             (root / "Fontes").mkdir()
             (root / "Fontes" / "PRINCIPAL.prw").write_text(
-                'User Function PRINC()\n    ConOut("soma=" + cValToChar(U_SOMA(2, 3)) + " sim=" + '
+                '#Include "protheus.ch"\nUser Function PRINC()\n    ConOut("soma=" + cValToChar(U_SOMA(2, 3)) + " sim=" + '
                 'cValToChar(U_SIMULADA()))\nReturn Nil\n')
             (root / "Fontes" / "APOIO.tlpp").write_text(
                 'User Function SOMA(a, b)\nReturn Dobra(a) + b - a\nStatic Function Dobra(n)\nReturn n * 2\n')

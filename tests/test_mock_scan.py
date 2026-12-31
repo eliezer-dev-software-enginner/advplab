@@ -33,7 +33,8 @@ User Function ZROT()
 Return lOk
 '''
 
-DIALOGO = '''User Function ZDLG()
+DIALOGO = '''#Include "protheus.ch"
+User Function ZDLG()
     Local oDlg := Nil
     Local cUsr := Space(10)
     Local lMarca := .F.
@@ -74,8 +75,8 @@ User Function ZROTPOS()
 Return .T.
 '''
 
-APOIO = 'User Function ZAPOIO()\nReturn .T.\n'
-OUTRO = 'User Function ZOUTRO()\nReturn .T.\n'
+APOIO = '#Include "protheus.ch"\nUser Function ZAPOIO()\nReturn .T.\n'
+OUTRO = '#Include "protheus.ch"\nUser Function ZOUTRO()\nReturn .T.\n'
 
 
 PEDIDO = """#include "protheus.ch"

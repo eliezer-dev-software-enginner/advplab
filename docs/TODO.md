@@ -304,3 +304,5 @@ Status: `[x]` — concluido em 21/09/2026.
 - [x] Avisar no perfil `legacy10` quando o nome da funcao passa do limite (31/12/2026, ADR-082).
 
 - [x] `legacy10` como perfil padrao em `.prw`; `.tlpp` continua em `modern` (31/12/2026, ADR-083).
+
+- [x] Erro para `User Function` em `.prw` sem `protheus.ch`/`totvs.ch` (31/12/2026, ADR-084).

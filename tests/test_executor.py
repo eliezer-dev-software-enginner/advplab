@@ -49,7 +49,7 @@ Return NIL
         with self.assertRaises(SourceValidationError) as captured:
             validate_file(USE_PRW_SCOPE)
         self.assertEqual("modulo_escopo.prw", captured.exception.source_path.name)
-        self.assertEqual(3, captured.exception.line)
+        self.assertEqual(4, captured.exception.line)
         self.assertIn("fAuxiliarEscopo", str(captured.exception))
         self.assertIn("STATIC", str(captured.exception))
         self.assertIn("util_escopo.prw", str(captured.exception))

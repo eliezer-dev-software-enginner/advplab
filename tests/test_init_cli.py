@@ -34,7 +34,7 @@ class InitCliTests(unittest.TestCase):
                 self.assertEqual('12:00:00', fixture.get_environment('TIME'))
                 self.assertEqual('.', fixture.get_environment('CUSERLOCAL'))
                 Path('rotina.prw').write_text(
-                    'User Function Rotina()\n'
+                    '#Include "protheus.ch"\nUser Function Rotina()\n'
                     '    ? FwGetUserName("000001")\n'
                     'Return NIL\n'
                 )

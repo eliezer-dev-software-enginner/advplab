@@ -1,3 +1,4 @@
+#Include "protheus.ch"
 User Function SolMailCfg()
     Local cConta := AllTrim(GetMV("MV_RELACNT", .F., ""))
     Local aSMTP := { ;

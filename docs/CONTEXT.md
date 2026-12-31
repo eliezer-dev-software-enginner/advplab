@@ -391,3 +391,8 @@ exemplo coerentes (pedido 000001 com tres itens, 000002 faturado, 000003 so na f
 `mock_scan.table_items` poe essas tabelas em todo mock do `--init` (com ou sem fontes) e
 `append_common_tables` as acrescenta ao `--mvc1`/`--api`. Ver ADR-081.
 
+
+## Include obrigatorio para User Function (31/12/2026)
+
+`executor.require_user_function_include` recusa `.prw` com `User Function` sem um include que
+defina o comando. Vale para todos os fontes carregados do disco. Ver ADR-084.
